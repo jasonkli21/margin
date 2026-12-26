@@ -81,6 +81,9 @@ export function initial(base: Base, old?: Preview) {
         current.get(x.key) &&
         x.matchable &&
         match.matchable &&
+        !!match.origin &&
+        match.origin === x.origin &&
+        (x.origin !== "rule" || (!!x.rule_id && match.rule_id === x.rule_id)) &&
         match.category === x.category &&
         match.label === x.label &&
         match.cents.startsWith("-") === x.cents.startsWith("-");
@@ -97,6 +100,27 @@ export function initial(base: Base, old?: Preview) {
       };
     }),
   };
+}
+export function resetForm(base: Base, rate: string, rebase: boolean) {
+  const clean = initial(base);
+  return {
+    ...clean,
+    cost: "0",
+    sales: "0",
+    rate,
+    lines: clean.lines.map((line) => ({
+      ...line,
+      driver: rebase ? ("" as const) : line.driver,
+    })),
+  };
+}
+export function monthError(target: string, days: string) {
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(target))
+    return "Choose a target month to save.";
+  const [year, month] = target.split("-").map(Number);
+  const max = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (Number(days) > max)
+    return "The target month has only " + max + " days. Reduce open days.";
 }
 export type Form = ReturnType<typeof initial>;
 export type Bill = Form["lines"][number];

@@ -18,6 +18,8 @@ import {
   drivers,
   initial,
   scenario,
+  resetForm,
+  monthError,
 } from "./form";
 import { Result, SourceLabel, Sources, assumptions } from "./Results";
 
@@ -59,6 +61,12 @@ function Field({
           min="-100"
           max="100"
           step="1"
+          disabled={
+            !/^-?\d+(\.\d*)?$/.test(value) ||
+            Number(value) < -100 ||
+            Number(value) > 100
+          }
+          aria-valuetext={value + "%"}
           value={value || "0"}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -82,7 +90,10 @@ function Cost({
 }) {
   const credit = x.cents.startsWith("-");
   return (
-    <section className="bill stack">
+    <section
+      className="bill stack"
+      aria-label={"Cost " + (i + 1) + " · " + x.label}
+    >
       <div>
         <div className="spread">
           <b>
@@ -98,10 +109,14 @@ function Cost({
           <small>
             {item.carried
               ? "Matched account · review carried assumptions"
-              : "No unique match · choose again"}
+              : "No settings carried · choose a treatment"}
           </small>
         )}
-        <small>{x.reason}</small>
+        <small>
+          {x.suggestion &&
+            "Suggested treatment · " + drivers[x.suggestion] + ". "}
+          {x.reason}
+        </small>
       </div>
       <label>
         Cost behavior · {x.label}
@@ -320,11 +335,12 @@ export function Modeler({
       />
     );
   }
+  const calendarError = monthError(target, form.days);
   const canSave =
     p &&
     !busy &&
     name.trim() &&
-    /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(target) &&
+    !calendarError &&
     (!(rebase || old?.retired) || review === p);
   async function save(revise: boolean) {
     if (!canSave || !p) return;
@@ -363,6 +379,15 @@ export function Modeler({
   return (
     <>
       <fieldset disabled={busy} className="stack">
+        {old?.retired && (
+          <div className="note">
+            Review the change from {old.engine}
+            {p && " to " + p.engine_version}. The saved version still shows{" "}
+            {money(old.preview.result.profit_cents)} in planned profit and{" "}
+            {money(old.preview.result.required.sales_cents)} in required sales.
+            Saving creates a new version.
+          </div>
+        )}
         <div className="spread">
           <div>
             <h1>
@@ -383,8 +408,7 @@ export function Modeler({
             </Link>
             <button
               onClick={() => {
-                const clean = initial(base);
-                set({ ...clean, cost: "0", sales: "0", rate: form.rate });
+                set(resetForm(base, form.rate, rebase));
                 mark(true);
                 fail(undefined);
               }}
@@ -393,7 +417,13 @@ export function Modeler({
             </button>
           </div>
         </div>
-        {rebase && <ReviewChange old={old} base={base} preview={p} />}
+        {rebase && (
+          <ReviewChange
+            old={old}
+            base={base}
+            preview={calendarError ? undefined : p}
+          />
+        )}
         <div className="workspace">
           <div className="stack">
             <section className="card panel stack">
@@ -417,6 +447,8 @@ export function Modeler({
                     value={target}
                     onChange={(e) => {
                       changeTarget(e.target.value);
+                      confirm(undefined);
+                      fail(undefined);
                       mark(true);
                     }}
                   />
@@ -457,7 +489,8 @@ export function Modeler({
                   </h2>
                   <small>
                     Keep the same mix of products. Enter the change in orders
-                    you expect separately from net price.
+                    you expect separately from net price. Sliders cover −100% to
+                    +100%. Type larger increases directly.
                   </small>
                   <div className="duo">
                     {field("price", "Net price change (%)", true)}
@@ -534,7 +567,7 @@ export function Modeler({
             )}
           </div>
           <div className="stack summary-pane">
-            {p ? (
+            {p && !(calendarError && target) ? (
               <Result preview={p} />
             ) : (
               <section className="card panel stack">
@@ -545,10 +578,29 @@ export function Modeler({
                 {previewError ? (
                   <>
                     <div role="alert">{previewError.message}</div>
+                    {previewError instanceof ApiError &&
+                      previewError.code === 409 && (
+                        <a
+                          className="link"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={
+                            old
+                              ? "/decisions?plan=" + old.plan_id
+                              : "/decisions"
+                          }
+                        >
+                          Review latest in a new tab
+                        </a>
+                      )}
                     <button onClick={retry}>Retry preview</button>
                   </>
                 ) : (
-                  <div>{message ?? "Calculating…"}</div>
+                  <div>
+                    {message ??
+                      (target ? calendarError : undefined) ??
+                      "Calculating…"}
+                  </div>
                 )}
                 <Sources base={base} />
               </section>
@@ -558,7 +610,7 @@ export function Modeler({
                 <label className="check">
                   <input
                     type="checkbox"
-                    disabled={!p}
+                    disabled={!p || !!calendarError}
                     checked={!!p && review === p}
                     onChange={(e) => confirm(e.target.checked ? p : undefined)}
                   />
@@ -566,7 +618,7 @@ export function Modeler({
                   baseline, cost treatments and new results.
                 </label>
               )}
-              {!target && <small>Choose a target month to save.</small>}
+              {calendarError && <div role="alert">{calendarError}</div>}
               {!name.trim() && (
                 <small>Give your decision a name to save it.</small>
               )}

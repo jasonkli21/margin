@@ -2,7 +2,7 @@
 
 Margin turns one restaurant’s monthly USD income statements into a profit report, a comparison with another month and a revision history. Use manual entry or a flat CSV, then model hiring, changes in price or volume, a lease and sales targets. Compare up to three saved versions and review corrections without changing past decisions. It does not forecast cash, provide tax advice or run a general ledger.
 
-**Use synthetic data only.** Review the [Phase 2 delivery notes](docs/phase-2-implementation.md) and [pre-pilot gates](docs/phase-1-implementation.md#before-real-data) before connecting any live owner accounts.
+**Use synthetic data only.** Review the [Phase 2 delivery notes](docs/phase-2-implementation.md), [independent review](docs/phase-2-independent-review.md), [fixes and verification](docs/phase-2-review-fixes.md) and [pre-pilot gates](docs/phase-1-implementation.md#before-real-data) before connecting any live owner accounts.
 
 ## Run locally
 
@@ -37,7 +37,7 @@ Start the emulator before signing in. Local sign-in creates an anonymous emulato
 
 ## Model a decision
 
-For an existing Phase 1 installation, apply `make migrate` and check `make migration-check` for head 004. Restart the API and web process. The public sample stays read-only. Use the private synthetic business above.
+For an existing Phase 1 installation, apply `make migrate` and check `make migration-check` for head 004. Restart the API and web process. Plans saved with planning-1.0.0 keep their original results. Choose **Review model upgrade** before saving a new version with planning-1.0.1. When correcting an older plan, choose cost treatments again if its source identity cannot be verified. The public sample stays read-only. Use the private synthetic business above.
 
 1. In **Overview**, choose February 2026, the template month with $10,000 in sales and $2,000 in profit. Choose **Model a decision → Should I add a shift?** Name it Expected and use March as the target. No March statement is required.
 2. Enter 3000 loaded monthly cost, 4000 new monthly sales and 60 for the share kept after extra variable expenses. Enter 25 open days and 32 for the planned net check. A shift needs $5,000 in new sales, or $200 per day. That averages 6.25 checks. Aim for 7 whole checks. At $4,000 of sales, profit falls $600 to $1,400. Try 300 lost contribution and check that required sales rise to $5,500. Clear that field and **Save decision**.

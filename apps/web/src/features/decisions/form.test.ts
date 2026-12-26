@@ -1,6 +1,8 @@
 import { test, expect } from "vitest";
 import {
   initial,
+  resetForm,
+  monthError,
   scenario,
   displayRate,
   type Base,
@@ -13,6 +15,7 @@ const row = {
   cents: "400",
   category: "occupancy",
   matchable: true,
+  origin: "manual",
 };
 const base = { revision: "new", costs: [row] } as Base;
 const old = {
@@ -43,6 +46,8 @@ test("only unique stable identities carry edits, always subject to confirmation"
   expect(() => scenario(base, f, false)).toThrow(/confirm/);
   for (const patch of [
     { key: "" },
+    { origin: "csv" as const },
+    { origin: undefined },
     { matchable: false },
     { category: "other" },
     { label: "Base rent" },
@@ -75,4 +80,18 @@ test("wire rates survive exact percent controls", () => {
     );
     expect(output.mode === "full" && output.price).toBe(ratio);
   }
+});
+
+test("reset during correction still requires explicit choices", () => {
+  const f = resetForm(
+    { ...base, costs: [{ ...base.costs[0], suggestion: "fixed" }] },
+    "",
+    true,
+  );
+  expect(f.lines[0].driver).toBe("");
+  expect(() => scenario(base, { ...f, confirmed: true }, false)).toThrow(
+    /treatment/,
+  );
+  expect(monthError("2028-02", "29")).toBeUndefined();
+  expect(monthError("2026-02", "29")).toContain("28 days");
 });

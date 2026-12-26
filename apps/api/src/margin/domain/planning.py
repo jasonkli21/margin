@@ -1,5 +1,6 @@
 """Planning v1. All monetary intermediates are in cents, including fractional cents."""
 
+from calendar import monthrange
 from collections import Counter
 from decimal import ROUND_HALF_UP, localcontext
 from decimal import Decimal as D
@@ -10,6 +11,7 @@ from pydantic import AfterValidator, Field, field_validator
 
 from .statements import (
     BELOW,
+    COSTS,
     SALES,
     Basis,
     Inputs,
@@ -20,7 +22,7 @@ from .statements import (
     percent,
 )
 
-ENGINE = "planning-1.0.0"
+ENGINE = "planning-1.0.1"
 
 
 class InvalidPlan(ValueError):
@@ -43,6 +45,11 @@ class Component(Model):
     key: str
     category: str
     matchable: bool
+    # Preserve the exact response shape for receipts from planning 1.0.0.
+    origin: Literal["csv", "manual", "rule", "adjustment"] | None = Field(
+        None, exclude_if=lambda v: v is None
+    )
+    rule_id: UUID | None = Field(None, exclude_if=lambda v: v is None)
     adjustment: bool
     cents: str
     suggestion: Driver | None
@@ -84,13 +91,21 @@ def baseline(
         raise InvalidPlan(mismatch)
     sales: list[Component] = []
     costs: list[Component] = []
+    by_category: Counter[str] = Counter()
     keys = Counter(k for row in inputs.lines for k in {row.key, row.source_key} if k)
     for i, (line, amount) in enumerate(zip(inputs.lines, normalized, strict=True)):
         cat = line.category
-        if not line.included or cat in BELOW or line.subtotal:
+        if not line.included or cat in BELOW:
             continue
         if not cat or amount is None:
             raise InvalidPlan(mismatch)
+        if line.subtotal:
+            if int(amount):
+                raise InvalidPlan(
+                    "An included operating subtotal cannot be modeled. Review the statement and publish a correction."
+                )
+            continue
+        by_category[cat] += int(amount)
         adjustment = line.origin == "adjustment"
         suggestion: Driver | None = None
         reason = "Included in net sales."
@@ -115,11 +130,13 @@ def baseline(
                 label=line.label,
                 key=line.key,
                 category=cat,
+                origin=line.origin,
+                rule_id=line.rule_id,
                 matchable=bool(
                     line.key
                     and keys[line.key] == 1
                     and not adjustment
-                    and (not line.source_key or line.source_key == line.key)
+                    and (line.origin != "csv" or line.source_key == line.key)
                 ),
                 adjustment=adjustment,
                 cents=amount,
@@ -127,6 +144,8 @@ def baseline(
                 reason=reason,
             )
         )
+    if any(totals.amounts.get(k) != str(by_category[k]) for k in SALES | COSTS):
+        raise InvalidPlan(mismatch)
     s = sum(int(c.cents) * direction(c.category) for c in sales)
     cost = sum(int(c.cents) for c in costs)
     if any(
@@ -161,6 +180,12 @@ class Assumptions(Model):
     average_check_cents: Amount | None = None
     capacity: int | None = Field(None, strict=True, gt=0, le=1000000)
     staffing_threshold: int | None = Field(None, strict=True, gt=0, le=1000000)
+
+
+def check_calendar(a: Assumptions, month: Month) -> None:
+    year, number = map(int, month.split("-"))
+    if a.open_days and a.open_days > monthrange(year, number)[1]:
+        raise InvalidPlan("Open days cannot exceed the days in the target month.")
 
 
 class Incremental(Assumptions):
@@ -355,7 +380,10 @@ def _project(base: Baseline, a: Scenario) -> Projection:
         costs = displayed_fixed = int(fixed)
         volume = linked = D(0)
         for line in base.costs:
-            f, v, r = split(line, edits[line.ref])
+            try:
+                f, v, r = split(line, edits[line.ref])
+            except InvalidPlan as exc:
+                raise InvalidPlan(f"Cost line {len(effects) + 1} · {exc}") from exc
             projected = cents(f + v * q + r * q * p)
             effects.append(
                 EffectLine(
@@ -399,7 +427,7 @@ def _project(base: Baseline, a: Scenario) -> Projection:
             notes.append(
                 "Your sales estimate requires another staffing step. Update payroll before relying on this result."
             )
-    elif a.capacity or a.staffing_threshold:
+    elif (a.capacity or a.staffing_threshold) and not (a.open_days and check):
         notes.append("Provide open days and a planned net check to evaluate capacity.")
     planned = sales - costs
     margin = percent(planned, sales)

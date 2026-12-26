@@ -235,3 +235,44 @@ def test_retired_read_requires_deliberate_upgrade(client, monkeypatch):  # noqa:
         path + "/versions", headers=headers(h), json=fresh | {"upgrade_from": old["engine"]}
     )
     assert upgraded.status_code == 200 and upgraded.json()["previous_id"] == old["id"]
+
+
+def test_target_calendar_history_and_receipts(client):  # noqa: F811
+    c = client
+    uid, h, url, a, _ = setup(c)
+    plans = url + "/plans"
+    body = preview(c, h, url, a | {"open_days": 29})
+    key = headers(h)
+    assert c.post(plans, headers=key, json=body | {"target_month": "2026-02"}).status_code == 422
+    body["target_month"] = "2028-02"
+    old = c.post(plans, headers=key, json=body).json()
+    history = plans + "/" + old["plan_id"] + "/versions"
+    update = headers(h)
+    fresh = c.post(history, headers=update, json=body)
+    assert fresh.status_code == 200 and fresh.headers["etag"] == '"2"'
+    assert c.post(history, headers=update, json=body).json() == fresh.json()
+    assert c.post(history, headers=headers(h), json=body).status_code == 412
+    assert [x["sequence"] for x in c.get(history, headers=h).json()] == [2, 1]
+    assert c.get(history + "?offset=2", headers=h).json() == []
+    assert c.get(plans + "/" + str(uuid4()) + "/versions?offset=1", headers=h).status_code == 404
+    with app.state.engine.begin() as conn:
+        store = Store(conn, uid, uuid4())
+        store.authorize(UUID(url.split("/")[-1]))
+        for table in ("plan_versions", "audit_events", "write_receipts"):
+            field = "action" if table == "audit_events" else "operation"
+            where = "" if table == "plan_versions" else f" AND {field}='decision'"
+            assert (
+                store.one(f"SELECT count(*) n FROM {table} WHERE business_id=:b" + where)["n"] == 2
+            )
+
+
+def test_unlinked_version_rejected(client):  # noqa: F811
+    uid, h, url, a, _ = setup(client)
+    body = preview(client, h, url, a)
+    assert client.post(url + "/plans", headers=headers(h), json=body).status_code == 200
+    with pytest.raises(DBAPIError) as denied, app.state.engine.begin() as conn:
+        db = Store(conn, uid, uuid4())
+        db.authorize(UUID(url.split("/")[-1]))
+        db.run("""INSERT INTO plan_versions(business_id,id,plan_id,sequence,previous_id,baseline_id,author,name,target,mode,engine,preview_hash,snapshot)
+        SELECT business_id,gen_random_uuid(),plan_id,2,id,baseline_id,author,name,target,mode,engine,preview_hash,snapshot FROM plan_versions WHERE business_id=:b""")
+    assert denied.value.orig.sqlstate == "23514"

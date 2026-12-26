@@ -492,6 +492,10 @@ export interface components {
             category: string;
             /** Matchable */
             matchable: boolean;
+            /** Origin */
+            origin?: ("csv" | "manual" | "rule" | "adjustment") | null;
+            /** Rule Id */
+            rule_id?: string | null;
             /** Adjustment */
             adjustment: boolean;
             /** Cents */

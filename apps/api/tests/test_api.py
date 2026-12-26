@@ -455,3 +455,9 @@ def test_bounded_errors(client):
     result = client.post(url + "/drafts", headers=headers(h), json={key: True})
     assert result.status_code == 422 and "do-not-echo" not in result.text
     assert result.headers["cache-control"] == "no-store"
+    result = client.post(
+        url + "/drafts",
+        headers=headers(h),
+        json={"month": "2026-01", "inputs": DATA | {"coverage": {key: "zero"}}},
+    )
+    assert result.status_code == 422 and "do-not-echo" not in result.text

@@ -72,6 +72,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 AND NOT rolcreaterole AND NOT rolcreatedb
                 AND row_security_active('public.businesses')
                 AND row_security_active('public.plans') AND row_security_active('public.plan_versions')
+                AND (SELECT count(*)=2 FROM pg_class WHERE oid IN
+                    ('public.plans'::regclass,'public.plan_versions'::regclass) AND relforcerowsecurity)
                 AND NOT has_any_column_privilege('public.plan_versions','UPDATE')
                 AND NOT has_column_privilege('public.plan_versions','created_tx','INSERT')
                 AND NOT has_column_privilege('public.plan_versions','created_at','INSERT')
@@ -207,7 +209,7 @@ async def invalid(req: Request, exc: RequestValidationError | ValidationError) -
         [
             (
                 "Unknown field"
-                if e["type"] == "extra_forbidden"
+                if e["type"] == "extra_forbidden" or "coverage" in e["loc"]
                 else ".".join(map(str, e["loc"]))[:100]
             )
             + " · "

@@ -77,6 +77,9 @@ export function Result({ preview }: { preview: Preview }) {
           t={r.target}
         />
       )}
+      {r.warnings.map((w, i) => (
+        <small key={i}>{w}</small>
+      ))}
       <div className="matrix">
         {[
           ["USD", "Actual", "Planned", "Change"],
@@ -142,8 +145,8 @@ export function Result({ preview }: { preview: Preview }) {
               Planned variable costs <b>{money(r.variable_cents)}</b>
             </div>
             <small>
-              Includes {money(a.added_fixed_cents)} in new fixed costs. See
-              individual profit impacts below.
+              Subtract {money(a.added_fixed_cents)} in new fixed costs from the
+              sales impact and add the signed bill impacts below.
             </small>
           </>
         )}
@@ -157,9 +160,6 @@ export function Result({ preview }: { preview: Preview }) {
         </small>
       </div>
       <Sources base={b} preview={preview} />
-      {r.warnings.map((w, i) => (
-        <small key={i}>{w}</small>
-      ))}
     </section>
   );
 }
@@ -264,8 +264,11 @@ export function Comparison({ versions }: { versions: Version[] }) {
       ...(hasGoal
         ? [money(r.target?.sales_cents), r.target?.whole_checks ?? "—"]
         : []),
-      [...r.required.reasons, ...(r.target?.reasons ?? [])].join(" ") ||
-        "No target warnings",
+      v.engine + (v.retired ? " · Retired" : ""),
+      r.warnings.join(" ") || "None",
+      [...new Set([...r.required.reasons, ...(r.target?.reasons ?? [])])].join(
+        " ",
+      ) || "No target warnings",
       ...assumptions(p).map((x) => x[1]),
     ];
   });
@@ -278,6 +281,8 @@ export function Comparison({ versions }: { versions: Version[] }) {
     first.mode === "full" ? "Break-even" : "New sales needed",
     "Whole checks/day",
     ...(hasGoal ? ["Profit goal sales", "Goal checks/day"] : []),
+    "Planning model",
+    "Model warnings",
     "Target notes",
     ...assumptions(first.preview).map((x) => x[0]),
   ];

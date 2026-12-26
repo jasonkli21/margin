@@ -55,7 +55,12 @@ test("shift alternatives, delayed preview, recovery and correction", async ({
   await field("Loaded monthly cost ($)").fill("3000");
   await field("New monthly sales ($)").fill("2000");
   await field("Share of new sales kept (%)").fill("60");
+  await field("Open days").fill("31");
+  await expect(page.getByRole("alert")).toContainText("28 days");
+  await expect(save).toBeDisabled();
   await field("Open days").fill("25");
+  await page.getByText("Capacity & staffing limits").click();
+  await field("Before more staff").fill("4");
   await field("Planned net check ($)").fill("32");
   await expect(page.getByText("7 checks/day")).toBeVisible();
   await page.route(
@@ -113,6 +118,7 @@ test("shift alternatives, delayed preview, recovery and correction", async ({
   for (const c of await page.getByRole("checkbox").all()) await c.check();
   await page.getByText("Compare selected").click();
   await expect(page.getByText("+$1,200")).toBeVisible();
+  await expect(page.getByText(/requires another staffing step/)).toHaveCount(2);
   await widths(page, "comparison");
   await page.getByRole("link", { name: "Overview" }).click();
   await page.getByText("Correct statement").click();
@@ -170,6 +176,9 @@ test("full month mixed cost, target and saved change", async ({ page }) => {
   await page.goto(saved);
   await page.getByText("Review correction", { exact: true }).click();
   await expect(page.getByLabel("Cost behavior")).toHaveValue("");
+  await page.getByText("Reset to baseline").click();
+  await page.getByLabel("Volume change (%)", { exact: true }).fill("25");
+  await expect(page.getByLabel("Cost behavior")).toHaveValue("");
   await page.getByLabel("Cost behavior").selectOption("fixed");
   await page.getByLabel("I confirm").check();
   await expect(page.locator(".impact")).toHaveText("+$2,500");
@@ -188,4 +197,38 @@ test("full month mixed cost, target and saved change", async ({ page }) => {
   await page.goto(saved);
   await expect(page.getByText("Resource unavailable.")).toBeVisible();
   await expect(page.getByText(/Lease|Unsaved draft/)).toHaveCount(0);
+});
+
+test("stale editor preserves edits and can save a separate alternative", async ({
+  page,
+  context,
+}) => {
+  await start(page);
+  await page.getByText("Can I afford this lease?").click();
+  await page.getByLabel("Decision name").fill("Lease");
+  await page.getByLabel("I confirm").check();
+  await page.getByText("Save decision", { exact: true }).click();
+  await page.getByText("Edit or save alternative").click();
+  await page.getByLabel("Then add").fill("111.11");
+  await page.getByLabel("I confirm").check();
+  await expect(page.locator(".impact")).toHaveText("−$111.11");
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await second.getByLabel("Then add").fill("200");
+  await second.getByLabel("I confirm").check();
+  await second.getByText("Save new version").click();
+  await expect(
+    second.getByRole("heading", { name: "Lease · v2" }),
+  ).toBeVisible();
+  await second.close();
+  await page.getByText("Save new version").click();
+  await expect(page.getByRole("alert")).toBeFocused();
+  await expect(page.getByRole("link", { name: "Review latest" })).toBeVisible();
+  await expect(page.getByLabel("Then add")).toHaveValue("111.11");
+  await page.getByLabel("Decision name").fill("Alternative");
+  await page.getByText("Save as alternative").click();
+  await expect(
+    page.getByRole("heading", { name: "Alternative · v1" }),
+  ).toBeVisible();
+  await expect(page.locator(".impact")).toHaveText("−$111.11");
 });

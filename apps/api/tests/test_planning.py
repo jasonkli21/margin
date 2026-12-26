@@ -222,3 +222,56 @@ def test_exact_target_and_denominators():
     assert project(b, a.model_copy(update={"contribution_rate": "0"})).required.sales_cents is None
     with pytest.raises(InvalidPlan):
         project(b, full(b, {"Fixed": {"driver": "mixed_sales", "fixed_cents": "1"}}))
+
+
+def test_offsetting_subtotals_and_category_mismatch():
+    sales = line("Sales", 10000, "sales")
+    bills = [line("Food", 1000, "cogs"), line("Credit", -1000, "other")]
+    with pytest.raises(InvalidPlan, match="subtotal"):
+        fixture(sales, *(x.model_copy(update={"subtotal": True}) for x in bills))
+    data = Inputs(basis="cash", convention="magnitudes", lines=[sales, *bills])
+    r = review(data, False)
+    with pytest.raises(InvalidPlan, match="reconcile"):
+        baseline(
+            uuid4(),
+            1,
+            "2026-01",
+            uuid4(),
+            "UTC",
+            "1.0.0",
+            False,
+            data,
+            ["10000", "900", "-900"],
+            r.totals,
+            [],
+        )
+
+
+def test_capacity_and_order_independent_signed_bridge():
+    rows = [line("Sales", 101, "sales"), line("Fee", 11), line("Credit", -3)]
+    for order in [rows, rows[::-1]]:
+        b = fixture(*order)
+        edits = {"Fee": {"driver": "sales"}, "Credit": {"driver": "retain"}}
+        a = full(
+            b,
+            edits,
+            price="1.5",
+            volume="0.5",
+            added_fixed_cents="7",
+            average_check_cents="25",
+            open_days=1,
+            staffing_threshold=3,
+        )
+        r = project(b, a)
+        assert (r.sales_cents, r.costs_cents, r.profit_cents, r.profit_delta_cents) == (
+            "76",
+            "12",
+            "64",
+            "-29",
+        )
+        assert any("another staffing" in w for w in r.warnings)
+        assert sum(int(e.impact_cents) for e in r.effects) == 3
+        zero = project(
+            b, full(b, edits, volume="0", capacity=1, open_days=1, average_check_cents="25")
+        )
+        assert not any("Provide open days" in w for w in zero.warnings)

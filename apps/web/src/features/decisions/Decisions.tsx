@@ -68,9 +68,11 @@ function Archive({
     return <Failure error={history.error} retry={history.refetch} />;
   return (
     <>
-      {history.data?.slice(1).map((item) => (
-        <Row key={item.id} v={item} selected={selected} toggle={toggle} />
-      ))}
+      {history.data
+        ?.filter((item) => item.sequence < v.sequence)
+        .map((item) => (
+          <Row key={item.id} v={item} selected={selected} toggle={toggle} />
+        ))}
     </>
   );
 }
@@ -161,6 +163,20 @@ function Library({ b }: { b: Business }) {
           ? "Select up to three versions based on the same statement, target month and decision type."
           : "Save a decision to keep its assumptions and compare alternatives here."}
       </small>
+      {selected.length > 0 && (
+        <div className="actions">
+          {selected.map((v) => (
+            <button
+              key={v.id}
+              onClick={() =>
+                choose(selected.filter((item) => item.id !== v.id))
+              }
+            >
+              Remove {v.name} · v{v.sequence}
+            </button>
+          ))}
+        </div>
+      )}
       {!compatible && (
         <div className="note">
           These versions have different baselines, target months or decision

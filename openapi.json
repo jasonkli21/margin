@@ -3633,6 +3633,35 @@
             "type": "boolean",
             "title": "Matchable"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "csv",
+                  "manual",
+                  "rule",
+                  "adjustment"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
           "adjustment": {
             "type": "boolean",
             "title": "Adjustment"

@@ -13,6 +13,7 @@ from margin.domain.planning import (
     Projection,
     Scenario,
     baseline,
+    check_calendar,
     project,
 )
 from margin.domain.statements import Label, Model, Month
@@ -138,17 +139,19 @@ class Decisions(Service):
 
     def summaries(self, plan: UUID | None, offset: int) -> list[Summary]:
         condition = " AND v.plan_id=:plan" if plan else " AND v.id=t.current_id"
+        # now() reflects transaction start, which can precede the business lock.
+        order = "v.sequence DESC" if plan else "v.created_at DESC,v.id"
         rows = self.db.rows(
-            SUMMARY
-            + JOINS
-            + condition
-            + " ORDER BY v.created_at DESC,v.sequence DESC,v.id LIMIT 50 OFFSET :offset",
+            SUMMARY + JOINS + condition + f" ORDER BY {order} LIMIT 50 OFFSET :offset",
             engine=ENGINE,
             offset=offset,
             plan=plan,
         )
-        if plan and not rows and offset == 0:
-            raise Problem(404, "Resource unavailable.")
+        if plan and not rows:
+            self.db.one(
+                "SELECT 1 FROM plans WHERE business_id=:b AND id=:plan AND current_id IS NOT NULL",
+                plan=plan,
+            )
         return [Summary.model_validate(row) for row in rows]
 
     def version(self, plan: UUID | None, version: UUID | None) -> Version:
@@ -199,6 +202,10 @@ class Decisions(Service):
                 expected_rebase = old.id
         if expected_rebase != data.rebase_from or expected_upgrade != data.upgrade_from:
             raise Problem(409, "Review and confirm the baseline or model change before saving.")
+        try:
+            check_calendar(data.inputs, data.target_month)
+        except InvalidPlan as exc:
+            raise Problem(422, str(exc)) from exc
         preview = self.preview(data.inputs)
         if data.preview_hash != preview.preview_hash:
             raise Problem(409, "Preview changed. Recalculate and review before saving.")

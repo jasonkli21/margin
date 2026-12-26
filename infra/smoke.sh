@@ -8,7 +8,7 @@ if [[ -z "${IMAGE:-}" ]]; then
     docker build -t "$image" .
   fi
 fi
-id=$(docker run --rm -d --network margin_default -p 127.0.0.1:18081:8080 \
+id=$(docker run --rm -d --network "${SMOKE_NETWORK:-margin_default}" -p 127.0.0.1:18081:8080 \
   -e APP_ENV=local -e FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
   -e FIREBASE_PROJECT_ID=demo-margin -e FIREBASE_WEB_API_KEY=demo-key \
   -e DATABASE_URL=postgresql+psycopg://margin_runtime:local_runtime@db:5432/margin "$image")
