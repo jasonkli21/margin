@@ -325,6 +325,7 @@ def test_imported_correction_keeps_controls_and_source(client):
     data["lines"].append(line)
     result = client.patch(path, headers=headers(h), json=data).json()
     assert result["review"]["totals"]["amounts"]["profit"] == "199900"
+    assert result["review"]["adjustment_impacts"] == {"4": "-100"}
     rid = publish(client, path, headers(h, 2), save=True).json()["id"]
     edit = create(client, h, url, base=rid)
     inputs = client.get(edit, headers=h).json()["inputs"]
@@ -385,3 +386,72 @@ def test_import_replacement_and_reuse(client):
     third["inputs"]["lines"][3].update(category="occupancy", reviewed=True)
     assert finish(third)["saved"][-1]["version"] == 2
     assert client.get(url + "/revisions/" + original["id"], headers=h).json() == before
+
+
+def test_period_identity_and_forward_publication(client):
+    uid, h, url = owner(client)
+    first = publish(client, create(client, h, url), headers(h)).json()["id"]
+    correction = create(client, h, url, base=first)
+    client.patch(correction, headers=headers(h), json=DATA).raise_for_status()
+    second = publish(client, correction, headers(h, 2), first).json()["id"]
+    with app.state.engine.connect() as conn:
+        for mutation, code in [
+            ("month='2026-03-01'", "42501"),
+            ("current_revision_id=NULL", "23514"),
+            ("current_revision_id=:first, lock_version=lock_version+1", "23514"),
+        ]:
+            with pytest.raises(DBAPIError) as exc, conn.begin():
+                db = Store(conn, uid, uuid4())
+                db.authorize(url.split("/")[-1])
+                db.run(f"UPDATE periods SET {mutation} WHERE business_id=:b", first=first)
+            assert exc.value.orig.sqlstate == code
+    period = client.get(url + "/periods", headers=h).json()[0]
+    assert (period["month"], period["current"]) == ("2026-01", second)
+
+
+def test_excluded_import_cannot_be_replaced_by_adjustments(client):
+    _, h, url = owner(client)
+    draft = client.post(
+        url + "/drafts",
+        headers=headers(h),
+        files={"file": ("test.csv", b"label,amount,category\nSales,1,sales")},
+        data={"month": "2026-01", "basis": "cash", "convention": "magnitudes"},
+    ).json()["draft"]
+    path = url + "/drafts/" + draft["id"]
+    source = draft["inputs"]["lines"][0]
+    source.update(included=False, reason="Wrong statement")
+    data = {
+        **DATA,
+        "sales_control": "0",
+        "net_control": "0",
+        "lines": [source, dict(DATA["lines"][0], origin="adjustment", reason="Manual")],
+    }
+    review = client.patch(path, headers=headers(h), json=data).json()["review"]
+    assert review["gaps"] == {"net_sales": "0", "net": "0"}
+    assert any("CSV operating sales" in e for e in review["errors"])
+    assert publish(client, path, headers(h, 2)).status_code == 422
+
+
+def test_trend_scope_and_foreign_revision(client):
+    _, h, url = owner(client)
+    _, other, foreign = owner(client)
+    first = publish(client, create(client, h, url), headers(h)).json()["id"]
+    client.patch(
+        url + "/settings", json={**SETUP, "zone": "UTC"}, headers=headers(h)
+    ).raise_for_status()
+    second = publish(client, create(client, h, url, "2026-02"), headers(h)).json()["id"]
+    overview = client.get(url + "/overview", params={"compare": first}, headers=h).json()
+    assert overview["bridge"] is None and "zones" in overview["reason"]
+    assert [r["revision"] for r in overview["trend"]] == [second]
+    assert (
+        client.get(foreign + "/overview", params={"compare": first}, headers=other).status_code
+        == 404
+    )
+
+
+def test_bounded_errors(client):
+    _, h, url = owner(client)
+    key = "do-not-echo" * 1000
+    result = client.post(url + "/drafts", headers=headers(h), json={key: True})
+    assert result.status_code == 422 and "do-not-echo" not in result.text
+    assert result.headers["cache-control"] == "no-store"

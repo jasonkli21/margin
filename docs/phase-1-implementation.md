@@ -1,6 +1,6 @@
 # Phase 1 implementation notes
 
-The [phase plan](MARGIN_PHASE_1_IMPLEMENTATION.md) defines scope. The original PRD, architecture, financial model and data contract remain unchanged. [README](../README.md) has a clean start and the synthetic owner walkthrough. These notes describe implementation and local verification. Independent review is still due.
+The [phase plan](MARGIN_PHASE_1_IMPLEMENTATION.md) defines scope. The original PRD, architecture, financial model and data contract remain unchanged. [README](../README.md) has a clean start and the synthetic owner walkthrough. These notes describe implementation and local verification. See the [independent review](phase-1-independent-review.md) and [subsequent fixes](phase-1-review-fixes.md).
 
 ## Product trace
 

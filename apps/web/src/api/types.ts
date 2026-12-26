@@ -518,6 +518,8 @@ export interface components {
         };
         /** Period */
         Period: {
+            /** Engine */
+            engine: string | null;
             /** Zone */
             zone: string | null;
             /** Month */
@@ -599,6 +601,13 @@ export interface components {
             };
             /** Normalized */
             normalized: (string | null)[];
+            /**
+             * Adjustment Impacts
+             * @default {}
+             */
+            adjustment_impacts?: {
+                [key: string]: string;
+            };
             /** Errors */
             errors: string[];
             /** Flags */
@@ -675,6 +684,10 @@ export interface components {
         };
         /** Trend */
         Trend: {
+            /** Engine */
+            engine: string;
+            /** Zone */
+            zone: string;
             /** Month */
             month: string;
             /**

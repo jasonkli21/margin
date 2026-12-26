@@ -161,7 +161,7 @@ class Service:
             mappings = self.mappings()
             for i, x in enumerate(data.lines):
                 flags = []
-                if x.source_key and x.source_key != x.key:
+                if x.origin == "csv" and x.source_key != x.key:
                     flags.append("Key changed")
                 if x.key in mappings:
                     m = mappings[x.key]
@@ -170,7 +170,8 @@ class Service:
                     if m.category != x.category or m.convention != data.convention:
                         flags.append("Mapping changed")
                 if any(
-                    (x.key and x.key == r.key) or x.label.casefold() == r.label.casefold()
+                    (r.key and r.key in (x.key, x.source_key))
+                    or x.label.casefold() == r.label.casefold()
                     for r in rules
                 ):
                     flags.append("Recurring match · check counted once")
@@ -326,14 +327,14 @@ class Service:
         for x in lines:
             if (
                 x.origin == "rule"
-                and not (x.mapping_id or x.row or x.source_key)
+                and not (x.mapping_id or x.row is not None or x.source_key)
                 and (x.rule_id, x.rule_version) in rules
             ):
                 rules.remove((x.rule_id, x.rule_version))
                 continue
             if (
                 x.rule_id
-                or x.rule_version
+                or x.rule_version is not None
                 or (x.origin != "csv" and (x.mapping_id or x.source_key or x.row is not None))
                 or x.origin not in (("csv", "adjustment") if imported else ("manual",))
             ):
@@ -470,7 +471,7 @@ class Service:
     def periods(self, offset: int, limit: int) -> list[Period]:
         rows = self.db.rows(
             """SELECT to_char(p.month,'YYYY-MM') AS month,p.current_revision_id AS current,
-          d.id draft,d.version draft_version,r.inputs->'data'->>'basis' basis,r.inputs->>'zone' zone,r.totals->'totals'->'amounts'->>'profit' profit,
+          d.id draft,d.version draft_version,r.engine_version engine,r.inputs->'data'->>'basis' basis,r.inputs->>'zone' zone,r.totals->'totals'->'amounts'->>'profit' profit,
           ARRAY(SELECT h.id FROM revisions h WHERE h.business_id=:b AND h.period_id=p.id ORDER BY sequence DESC) history
           FROM periods p LEFT JOIN drafts d ON d.business_id=p.business_id AND d.period_id=p.id
           LEFT JOIN revisions r ON r.business_id=p.business_id AND r.id=p.current_revision_id
@@ -506,11 +507,20 @@ class Service:
 
     def overview(self, revision: UUID | None, prior: UUID | None) -> Overview:
         rows = self.db.rows("""SELECT to_char(p.month,'YYYY-MM') AS month,r.id revision,
-           r.totals->'totals'->'amounts'->>'profit' profit,r.inputs->'data'->>'basis' basis
+           r.totals->'totals'->'amounts'->>'profit' profit,r.inputs->'data'->>'basis' basis,r.engine_version engine,r.inputs->'zone' zone
            FROM periods p JOIN revisions r ON r.business_id=p.business_id AND r.id=p.current_revision_id
            WHERE p.business_id=:b ORDER BY p.month DESC""")
         trend = [Trend.model_validate(r) for r in rows]
         new = self.report(revision or trend[0].revision) if revision or trend else None
+        if new:
+            trend = [
+                t
+                for t in trend
+                if new.inputs.basis != "unknown"
+                and t.basis == new.inputs.basis
+                and t.zone == new.zone
+                and t.engine == new.engine
+            ]
         old = self.report(prior) if prior else None
         reason = None
         bridge = None

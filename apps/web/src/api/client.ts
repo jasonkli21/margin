@@ -66,15 +66,16 @@ export async function request<T>(
 ): Promise<T> {
   const { method = "GET", body, version, key, signal } = options;
   const headers = new Headers();
+  const user = auth?.currentUser;
   if (path != "/config") {
-    const user = auth.currentUser;
     if (!user) throw new ApiError(401, "Sign in again.");
     const token = await user.getIdToken().catch(() => null);
-    if (!token) {
-      window.dispatchEvent(new Event("expired"));
-      await logout();
-      throw new ApiError(401, "Sign in again.");
-    }
+    if (user !== auth.currentUser) throw new ApiError(401, "Session changed.");
+    if (!token)
+      throw new ApiError(
+        503,
+        "Could not refresh your session. Check your connection and retry.",
+      );
     headers.set("Authorization", "Bearer " + token);
   }
   if (version !== undefined) headers.set("If-Match", '"' + version + '"');
@@ -89,7 +90,7 @@ export async function request<T>(
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    if (response.status === 401) {
+    if (response.status === 401 && user && user === auth.currentUser) {
       window.dispatchEvent(new Event("expired"));
       await logout();
     }

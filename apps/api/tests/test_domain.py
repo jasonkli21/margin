@@ -131,3 +131,67 @@ def test_production_rejects_emulator_and_unverified_connection(monkeypatch):
         database_url()
     with pytest.raises(ValueError):
         firebase()
+
+
+def test_split_keys_do_not_invent_reclassification():
+    rows = [Line(label=c, key="shared", category=c, source="7") for c in ("labor", "employer")]
+    omitted = Line(
+        label="Ignored", category="labor", reclassified=True, included=False, reason="Duplicate"
+    )
+    totals = aggregate(actuals(rows))
+    bridge = compare(totals, totals, [*rows, omitted], rows[::-1])
+    assert not any(e.reclassified for e in bridge.effects)
+    assert bridge.delta == "0"
+
+
+def test_signed_reversals_and_below_operating():
+    data = Inputs(
+        basis="cash",
+        convention="signed",
+        lines=parse(
+            b"label,amount,category\nFood,5,sales\nReturn,-1,discounts\nFee,-2,other\nRefund,0.01,other\nInterest,-0.25,interest\nGain,1,income",
+            {},
+        ),
+    )
+    totals = aggregate(data)
+    assert totals.amounts["net_sales"] == "400"
+    assert totals.amounts["profit"] == "201"
+    assert totals.amounts["net"] == "276"
+    assert totals.margin == "50.25"
+
+
+@pytest.mark.parametrize(
+    "raw", [b"label,amount,api_key\nFood,1,x", b"label,amount,category\nFood,1,slaes"]
+)
+def test_reject_sensitive_headers_and_unknown_mapping(raw):
+    with pytest.raises(Problem):
+        parse(raw, {})
+
+
+def test_adjustment_to_source_total_is_not_a_component():
+    data = Inputs(
+        basis="cash",
+        convention="magnitudes",
+        attested=True,
+        sales_control="500",
+        net_control="500",
+        coverage=dict.fromkeys(
+            ["cogs", "labor", "employer", "occupancy", "utilities", "other"], "zero"
+        ),
+        lines=[
+            Line(label="Net sales", source="500", category="sales", origin="csv", reviewed=True),
+            Line(
+                label="Credit",
+                source="-1",
+                category="sales",
+                origin="adjustment",
+                reason="Correction",
+                reviewed=True,
+            ),
+        ],
+    )
+    result = review(data, True)
+    assert not result.errors
+    assert result.source.amounts["net"] == "500"
+    assert result.adjustment_impacts == {1: "-1"}
+    assert result.totals.amounts["net"] == "499"

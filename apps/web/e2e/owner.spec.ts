@@ -152,3 +152,30 @@ test("long names and deficits remain readable on a phone", async ({ page }) => {
   );
   await page.screenshot({ path: "test-results/deficit.png" });
 });
+
+test("a settings refresh preserves unsaved edits and the original version", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByText("Start my restaurant").click();
+  await page.getByText("Continue locally").click();
+  await page.getByLabel("Restaurant name").fill("Synthetic Cafe");
+  await page.getByText("Create restaurant").click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Restaurant name").fill("Local edit");
+  const other = await context.newPage();
+  await other.goto("/settings");
+  await other.getByLabel("Restaurant name").fill("New saved name");
+  await other.getByText("Save details").click();
+  await expect(other.getByRole("status")).toHaveText("Saved");
+  await page.getByText("Save rules").click();
+  await expect(page.getByText("New saved name")).toBeVisible();
+  await expect(page.getByLabel("Restaurant name")).toHaveValue("Local edit");
+  await page.getByText("Save details").click();
+  await expect(page.getByText("Reload saved version")).toBeVisible();
+  await page.getByText("Reload saved version").click();
+  await expect(page.getByLabel("Restaurant name")).toHaveValue(
+    "New saved name",
+  );
+});

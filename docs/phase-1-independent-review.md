@@ -1,0 +1,30 @@
+# Phase 1 independent review
+
+**Reviewed commit** `8fae6b50c555bb772fdb86c3f06a50e41ce5ffc6`, clean working tree at start. The review follows [Phase 1](MARGIN_PHASE_1_IMPLEMENTATION.md), P1–P4 and actuals P7 in the [PRD](MARGIN_PRD.md), [financial model](MARGIN_FINANCIAL_MODEL.md), [architecture](MARGIN_ARCHITECTURE.md) and [data contract](MARGIN_DATA_API.md). I checked the README, working conventions and [implementation claims](phase-1-implementation.md) against code and local results.
+
+**Verdict** — Hold the original commit. The highest risks are silent replacement of newer work, misleading reconciliation and mutable historical context. The original suite passed on an empty PostgreSQL 16 instance migrated through 002 with the Auth emulator (26 Python, 2 web). Those results did not cover the following cases. Findings describe the original code. [Remediation and verification](phase-1-review-fixes.md) are recorded separately.
+
+## High priority
+
+1. **P1/P7 · Cross-tab changes can be overwritten.** In `features/Settings.tsx`, the form initializes values once but takes the submission version from live props. Edit details in A, save a different name in B, then save rules in A. The global invalidation refreshes the version under the old form. A subsequent save can pass If-Match with stale values. The version-keyed rules editor can also unmount and discard edits. Bind each form to its original version until its own successful save or explicit reload. The replacement checkbox in `Statements.tsx` similarly survives a switch between months with drafts. Require consent for the specific draft and version.
+2. **P2/P3 · Manual results can carry a reconciled CSV label.** In `domain/statements.py::review`, sales coverage counts adjustments. Exclude all CSV rows with reasons, add a sales adjustment, enter two zero controls, confirm coverage and attest. Both gaps are zero even though the file contributes nothing. Require an included sales row from the source, including explicit zero, before applying adjustments. Keep that requirement independent of the two controls.
+3. **P1/P7 · History can move or disappear through the runtime role.** Migration 001 grants table-wide UPDATE on periods. Reports join to the mutable month. A scoped runtime SQL write can change that month, clear the current pointer or move it to an earlier revision of the same period. The composite foreign key permits that last case. Migration 002 seals lines only. This is a same-business database integrity gap. I found no HTTP endpoint exposing arbitrary SQL or evidence of cross-tenant disclosure. Limit columns and enforce the next sequence, parent and publishing transaction in PostgreSQL.
+
+## Other findings
+
+| Priority | Area | Observed condition and consequence |
+| --- | --- | --- |
+| Medium | P2/P3 adjustments | The subtotal check treats a later adjustment as a component of a CSV total, blocking legitimate corrections. The editor shows a positive expense magnitude in the bridge even when the adjustment reduces net result. |
+| Medium | P2/P7 mapping | An unknown category becomes null and can silently receive an old mapping. Editing a key can also hide original duplicates and recurring matches. Retain source identity in checks and give a row-specific error for invalid category codes. |
+| Medium | P4 attribution | A dictionary takes the last prior category per key. Reordering a split account can invent a reclassification. Excluded wages also affect flags. Use sets of included categories and test row permutations. |
+| Medium | P4 comparisons | The API returns trends across incompatible scopes. The chart checks zone and basis but lacks engine metadata and can show the current result while viewing a superseded report. Raw URL parameters can disagree with the visible selection. Show an explicit unavailable state and label the comparison year. |
+| Medium | Privacy and authorization | Temporary relations can precede public tables in the database functions' search paths. Startup checks miss migration-role membership and schema creation rights. Validation errors echo arbitrary extra field names, and several sensitive header spellings evade screening. |
+| Medium | Session and draft recovery | A token refresh network failure triggers sign-out and loss of local edits. A late 401 can sign out a different session. The editor also retains hidden zero declarations when an included category is subsequently removed. |
+| Medium | Infrastructure | Read-only Terraform initialization warned about missing platform hashes. Validation then rejected the installed Google provider. Reproduce the CI commands on a clean platform and verify the signed provider lock. |
+
+## Evidence and limits
+
+- I traced authorization before connection checkout, scoped reads and writes, request receipts, baseline checks, row locks, audit and rollback. The tests exercise direct restricted-role denial, reuse after commit and rollback, concurrent first creation, identical publish retries, changed payloads and injected failure. These tests rely on a trusted service setting the subject. They cannot guarantee identity if runtime credentials are compromised.
+- I checked Fixture A and the canonical CSV against independent expected cents, including the one-cent sales mismatch with matching net result. The financial model supports operating and below-operating items, signed reversals and nonpositive denominators. Classification still depends on owner judgment. Two matching controls cannot detect every offsetting error.
+- I reviewed the owner journey and screenshot evidence at 1440, 390 and 375 pixels. The long-name deficit case retains the signed figure and explicit unavailable margin. Chrome coverage leaves assistive technology, other engines and live Google sign-in unverified.
+- The local image and static infrastructure checks do not verify a hosted release, restore, remote grants, production logging or latency targets. Retention, deletion, owner validation and bookkeeper review remain release gates. Planning and export features are outside this review.

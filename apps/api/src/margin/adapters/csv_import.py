@@ -58,8 +58,8 @@ def parse(raw: bytes, columns: dict[str, str]) -> list[Line]:
             raise Problem(422, "Use 2–12 distinct column names.")
         if any(
             re.search(
-                r"employee|customer|ssn|social security|password|secret|token|email|phone|address|routing|card number",
-                h,
+                r"employee|customer|ssn|social security|password|secret|token|email|phone|address|routing|card number|api key|private key|bank account|date of birth",
+                re.sub(r"[_-]+", " ", h),
             )
             for h in headers
         ):
@@ -78,6 +78,11 @@ def parse(raw: bytes, columns: dict[str, str]) -> list[Line]:
                 raise Problem(422, f"Row {n} · check column count and field lengths.")
             record = dict(zip(headers, values, strict=True))
             label, value, key, category = (record.get(h, "").strip() for h in names.values())
+            if category and category not in CATEGORIES:
+                raise Problem(
+                    422,
+                    f"Row {n} · unknown category. Use a template code or leave blank for mapping.",
+                )
             if not label or re.search(
                 r"\S+@\S+\.\S+|\b\d{3}-\d{2}-\d{4}\b|PRIVATE KEY", label + key
             ):

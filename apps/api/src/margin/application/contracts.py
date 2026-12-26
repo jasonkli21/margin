@@ -123,6 +123,7 @@ class Published(Model):
 
 
 class Period(Model):
+    engine: str | None
     zone: str | None
     month: Month
     current: UUID | None
@@ -134,6 +135,8 @@ class Period(Model):
 
 
 class Trend(Model):
+    engine: str
+    zone: str
     month: str
     revision: UUID
     profit: str

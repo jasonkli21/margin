@@ -2960,6 +2960,17 @@
       },
       "Period": {
         "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
           "zone": {
             "anyOf": [
               {
@@ -3050,6 +3061,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "engine",
           "zone",
           "month",
           "current",
@@ -3258,6 +3270,14 @@
             },
             "type": "array",
             "title": "Normalized"
+          },
+          "adjustment_impacts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Adjustment Impacts",
+            "default": {}
           },
           "errors": {
             "items": {
@@ -3515,6 +3535,14 @@
       },
       "Trend": {
         "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
           "month": {
             "type": "string",
             "title": "Month"
@@ -3541,6 +3569,8 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "engine",
+          "zone",
           "month",
           "revision",
           "profit",

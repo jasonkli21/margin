@@ -102,6 +102,7 @@ export function Sample({ start }: { start: () => void }) {
       history: [r.id],
       basis: r.inputs.basis,
       zone: r.zone,
+      engine: r.engine,
       profit: r.totals.amounts.profit,
     }))
     .reverse();
@@ -140,12 +141,17 @@ function Dashboard({
 }) {
   const [params, setParams] = useSearchParams();
   const published = items.filter((p) => p.current);
-  const revision = params.get("revision") || published[0].current!;
+  const revision =
+    published
+      .flatMap((p) => p.history)
+      .find((id) => id === params.get("revision")) ?? published[0].current!;
   const period =
     published.find((p) => p.history.includes(revision)) || published[0];
   const others = published.filter((p) => p !== period);
   const compare =
-    params.get("compare") ??
+    (params.get("compare") === ""
+      ? ""
+      : others.find((p) => p.current === params.get("compare"))?.current) ??
     (others.find((p) => p.month === shift(period.month, -1))?.current ||
       others.find((p) => p.month < period.month)?.current ||
       "");
@@ -173,6 +179,17 @@ function Dashboard({
   const [detail, show] = useState<{ report: Report; key: string }>();
   const [correct, setCorrect] = useState(false);
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
+  if (
+    (params.has("revision") && params.get("revision") !== revision) ||
+    (params.has("compare") && params.get("compare") !== compare)
+  ) {
+    return (
+      <div role="alert">
+        This report or comparison is unavailable.{" "}
+        <button onClick={() => setParams({})}>Open latest report</button>
+      </div>
+    );
+  }
   if (!r) return <Loading />;
   const open = (key: string, report = r) => show({ key, report });
   const superseded = period.current !== r.id;
@@ -276,7 +293,7 @@ function Dashboard({
                       : money(delta, true)}
                 </span>
                 {k !== "margin" && rate != null && money(delta, true)} vs.{" "}
-                {month(old.month, true)}
+                {month(old.month)}
               </span>
             ) : (
               <small>
@@ -289,13 +306,15 @@ function Dashboard({
         ))}
       </div>
       <div className="panels">
-        {published.length >= 3 && r.inputs.basis !== "unknown" && (
-          <Trend
-            items={published}
-            revision={r}
-            choose={(id) => setParams({ revision: id })}
-          />
-        )}
+        {published.length >= 3 &&
+          !superseded &&
+          r.inputs.basis !== "unknown" && (
+            <Trend
+              items={published}
+              revision={r}
+              choose={(id) => setParams({ revision: id })}
+            />
+          )}
         {bridge && old ? (
           <Drivers bridge={bridge} old={old} current={r} open={open} />
         ) : (
@@ -480,6 +499,8 @@ function Source({ report: r, group }: { report: Report; group?: string }) {
           (x) => x.included && keys.some((k) => k === x.category),
         ) && (
           <p>
+            {r.inputs.coverage?.[group || ""] === "elsewhere" &&
+              "Included elsewhere. "}
             No separate booked amount. Other omissions were acknowledged at
             publication.
           </p>
@@ -589,7 +610,9 @@ function Trend({
       key,
       name: month(key, true),
       amount:
-        p?.basis === revision.inputs.basis && p.zone === revision.zone
+        p?.basis === revision.inputs.basis &&
+        p.zone === revision.zone &&
+        p.engine === revision.engine
           ? p.profit
           : null,
       id: p?.current,
@@ -667,7 +690,7 @@ function Trend({
         <summary>View monthly values</summary>
         <small>
           Current published versions only. Gaps indicate missing months or a
-          different basis or time zone.
+          different basis, time zone or calculation version.
         </small>
         {data.map((d) => (
           <button

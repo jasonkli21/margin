@@ -15,6 +15,7 @@ import { categories } from "../api/catalog.json";
 import { Basis, Failure, Loading, useTask } from "../ui";
 
 export function Setup({ b }: { b?: Business }) {
+  const [version, setVersion] = useState(b?.version);
   const [basis, set] = useState<Business["basis"]>(b?.basis ?? "unknown");
   const {
     register,
@@ -45,12 +46,16 @@ export function Setup({ b }: { b?: Business }) {
         }}
         onSubmit={handleSubmit((data) =>
           task.run(async () => {
-            await request(b ? prefix(b) + "/settings" : "/businesses", {
-              body: { ...data, basis },
-              method: b ? "PATCH" : "POST",
-              key,
-              version: b?.version,
-            });
+            const result = await request<Business | Schema["Settings"]>(
+              b ? prefix(b) + "/settings" : "/businesses",
+              {
+                body: { ...data, basis },
+                method: b ? "PATCH" : "POST",
+                key,
+                version,
+              },
+            );
+            if ("business" in result) setVersion(result.business.version);
             await changed();
             notice(true);
           }),
@@ -118,8 +123,8 @@ export function Settings({ b }: { b: Business }) {
     <>
       <h1 className="mb-6">Settings</h1>
       <div className="stack">
-        <Setup b={b} />
-        <Rules b={b} rules={rules.data} key={rules.data.version} />
+        <Setup b={settings.data.business} />
+        <Rules b={b} rules={rules.data} />
         <section className="card panel">
           <h2>Saved mappings</h2>
           <p>
@@ -179,16 +184,17 @@ export function cents(text: string) {
   return String(BigInt(whole + part.padEnd(2, "0")));
 }
 function Rules({ rules, b }: { rules: Schema["Rules"]; b: Business }) {
+  const [version, setVersion] = useState(rules.version);
   const [rows, set] = useState(
     rules.items.map((x) => ({ ...x, cents: dollars(x.cents) })),
   );
   const task = useTask();
   return (
-    <section className="card panel stack">
+    <fieldset disabled={task.busy} className="card panel stack">
       <h2>Recurring suggestions</h2>
       <small>
-        Saved version {rules.version}. Applied once to new manual drafts during
-        the selected months. Review before publishing.
+        Editing version {version}. Applied once to new manual drafts during the
+        selected months. Review before publishing.
       </small>
       {rows.map((x, i) => {
         function edit(p: Partial<typeof x>) {
@@ -275,14 +281,19 @@ function Rules({ rules, b }: { rules: Schema["Rules"]; b: Business }) {
           disabled={task.busy}
           onClick={() =>
             task.run(async () => {
-              await request(prefix(b) + "/recurring-rules", {
-                method: "PUT",
-                version: rules.version,
-                body: {
-                  version: rules.version,
-                  items: rows.map((r) => ({ ...r, cents: cents(r.cents) })),
+              const saved = await request<Schema["Rules"]>(
+                prefix(b) + "/recurring-rules",
+                {
+                  method: "PUT",
+                  version,
+                  body: {
+                    version,
+                    items: rows.map((r) => ({ ...r, cents: cents(r.cents) })),
+                  },
                 },
-              });
+              );
+              setVersion(saved.version);
+              set(saved.items.map((x) => ({ ...x, cents: dollars(x.cents) })));
               await changed();
             })
           }
@@ -290,6 +301,6 @@ function Rules({ rules, b }: { rules: Schema["Rules"]; b: Business }) {
           Save rules
         </button>
       </div>
-    </section>
+    </fieldset>
   );
 }

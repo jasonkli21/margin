@@ -58,6 +58,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with engine.connect() as conn:
             if not conn.scalar(
                 text("""SELECT current_user='margin_runtime' AND NOT rolsuper AND NOT rolbypassrls
+                AND NOT pg_has_role(current_user,'margin_migrate','MEMBER')
+                AND NOT has_schema_privilege(current_user,'public','CREATE')
+                AND NOT rolcreaterole AND NOT rolcreatedb
                 AND row_security_active('public.businesses') FROM pg_roles WHERE rolname=current_user""")
             ):
                 raise RuntimeError("Restricted runtime role required")
@@ -85,7 +88,6 @@ def error(
             "details": details or [],
         },
         status_code=status,
-        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -99,7 +101,7 @@ class Boundary:
             return
         req = Request(scope, receive)
         req.state.rid = uuid4()
-        path = req.url.path
+        path = scope["path"]
         private = path.startswith("/api")
         started = False
 
@@ -183,7 +185,16 @@ async def invalid(req: Request, exc: RequestValidationError | ValidationError) -
         req,
         422,
         "Check the highlighted fields.",
-        [".".join(map(str, e["loc"])) + " · " + e["type"] for e in exc.errors()[:20]],
+        [
+            (
+                "Unknown field"
+                if e["type"] == "extra_forbidden"
+                else ".".join(map(str, e["loc"]))[:100]
+            )
+            + " · "
+            + e["type"]
+            for e in exc.errors()[:20]
+        ],
     )
 
 

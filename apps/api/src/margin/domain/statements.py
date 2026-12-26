@@ -119,6 +119,8 @@ class Review(Model):
     source: Totals
     gaps: dict[str, str | None]
     normalized: list[str | None]
+    # Older frozen reviews and request receipts predate this display field.
+    adjustment_impacts: dict[int, str] = {}
     errors: list[str]
     flags: dict[int, list[str]]
     missing: list[str]
@@ -213,12 +215,20 @@ def compare(new: Totals, old: Totals, lines: list[Line], prior: list[Line]) -> B
 
     current = {x.category for x in lines if x.included}
     previous = {x.category for x in prior if x.included}
-    mappings = {x.key: x.category for x in prior if x.key and x.included}
+
+    def assignments(rows: list[Line]) -> dict[str, set[str]]:
+        result: dict[str, set[str]] = defaultdict(set)
+        for row in rows:
+            if row.included and row.key and row.category:
+                result[row.key].add(row.category)
+        return result
+
+    before, after = assignments(prior), assignments(lines)
     moved = {
         c
-        for x in lines
-        if x.included and x.key in mappings and mappings[x.key] != x.category
-        for c in (x.category, mappings[x.key])
+        for key in before.keys() & after.keys()
+        if before[key] != after[key]
+        for c in before[key] ^ after[key]
     }
     for k in CATEGORIES:
         if k in BELOW or k not in current | previous:
@@ -231,7 +241,8 @@ def compare(new: Totals, old: Totals, lines: list[Line], prior: list[Line]) -> B
                 growth=growth(k),
                 points=movement(new.shares[k], old.shares.get(k)),
                 presence="New" if k not in previous else "Removed" if k not in current else "",
-                reclassified=k in moved or any(x.reclassified and x.category == k for x in lines),
+                reclassified=k in moved
+                or any(x.included and x.reclassified and x.category == k for x in lines),
             )
         )
     return Bridge(
@@ -250,13 +261,19 @@ def review(data: Inputs, imported: bool, extra: dict[int, list[str]] | None = No
     flags: dict[int, list[str]] = defaultdict(list)
     errors: list[str] = []
     warnings = []
-    keys = Counter(x.key for x in data.lines if x.key)
+    keys = Counter(k for x in data.lines for k in {x.key, x.source_key} if k)
     similar = Counter((x.label.casefold(), x.source) for x in data.lines)
     counts: Counter[str | None] = Counter(x.category for x in data.lines if x.included)
+    source_counts: Counter[str | None] = Counter(
+        x.category for x in data.lines if x.included and x.origin != "adjustment"
+    )
+    impacts = {}
     normalized = []
     for i, line in enumerate(data.lines):
         amount = normalize(line, data.convention)
         normalized.append(None if amount is None else str(amount))
+        if line.origin == "adjustment" and amount is not None and line.category:
+            impacts[i] = str(amount * direction(line.category))
         issues = []
         if line.reclassified and line.category not in LABOR:
             issues.append("Use a labor category for reclassified wages")
@@ -273,7 +290,7 @@ def review(data: Inputs, imported: bool, extra: dict[int, list[str]] | None = No
                 issues.append("Explain the adjustment")
             if line.origin == "rule":
                 flags[i].append("Recurring suggestion")
-            if line.key and keys[line.key] > 1:
+            if keys[line.key] > 1 or keys[line.source_key] > 1:
                 flags[i].append("Repeated key")
             if similar[line.label.casefold(), line.source] > 1:
                 flags[i].append("Similar rows")
@@ -285,10 +302,13 @@ def review(data: Inputs, imported: bool, extra: dict[int, list[str]] | None = No
                 re.IGNORECASE,
             ):
                 flags[i].append("Possible total")
+                # Adjustments bridge from source totals. They are not components
+                # of those totals in the original statement.
+                components = counts if line.origin == "adjustment" else source_counts
                 if (
-                    counts[line.category] > 1
-                    or (line.category in LABOR and sum(counts[k] for k in LABOR) > 1)
-                    or (line.category in SALES and counts["discounts"] and counts["sales"])
+                    components[line.category] > 1
+                    or (line.category in LABOR and sum(components[k] for k in LABOR) > 1)
+                    or (line.category in SALES and components["discounts"] and components["sales"])
                     or re.search(
                         r"\b(gross profit|net (income|profit)|operating profit|total expenses)\b",
                         line.label,
@@ -305,6 +325,10 @@ def review(data: Inputs, imported: bool, extra: dict[int, list[str]] | None = No
         errors.append("Remove coverage declarations for groups already included.")
     if not counts["sales"]:
         errors.append("Include operating sales, even when zero.")
+    elif imported and not any(
+        x.included and x.origin == "csv" and x.category == "sales" for x in data.lines
+    ):
+        errors.append("Include a CSV operating sales row, even when zero, before adjustments.")
     missing = [k for k in COVERAGE if not counts[k] and k not in data.coverage]
     if missing:
         errors.append("Confirm coverage for " + ", ".join(COVERAGE[k] for k in missing) + ".")
@@ -330,6 +354,7 @@ def review(data: Inputs, imported: bool, extra: dict[int, list[str]] | None = No
         source=source,
         gaps=gaps,
         normalized=normalized,
+        adjustment_impacts=impacts,
         errors=errors,
         flags=dict(flags),
         missing=missing,

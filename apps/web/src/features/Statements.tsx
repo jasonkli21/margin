@@ -191,6 +191,8 @@ export function Start({
         <Modal
           close={() => {
             if (!task.busy) {
+              setDuplicate(undefined);
+              reset(crypto.randomUUID());
               set(false);
               close?.();
             }
@@ -213,6 +215,7 @@ export function Start({
                   aria-pressed={mode === csv}
                   onClick={() => {
                     upload(mode);
+                    setDuplicate(undefined);
                     reset(crypto.randomUUID());
                   }}
                 >
@@ -289,7 +292,13 @@ export function Start({
                 </details>
                 {current?.draft && (
                   <label className="check">
-                    <input type="checkbox" required />
+                    <input
+                      key={[date, current.draft, current.draft_version].join(
+                        "/",
+                      )}
+                      type="checkbox"
+                      required
+                    />
                     Replace this saved draft and all its edits with the new
                     file.
                   </label>

@@ -74,7 +74,14 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
   const result = preview?.review;
   const { imported, version } = draft;
   function change(p: Partial<Form>) {
-    set({ ...form, attested: false, ...p });
+    const next = { ...form, attested: false, ...p };
+    if (p.lines) {
+      next.coverage = { ...next.coverage };
+      for (const row of p.lines) {
+        if (row.included && row.category) delete next.coverage[row.category];
+      }
+    }
+    set(next);
     mark(true);
     notify("");
     update(null);
@@ -422,6 +429,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
             <button onClick={() => go(page + 1)}>Next rows</button>
           )}
           <button
+            disabled={form.lines.length >= 2200}
             onClick={() => {
               go(Math.floor(form.lines.length / 40));
               change({
@@ -514,7 +522,10 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
             x.origin === "adjustment" && (
               <div className="spread" key={i}>
                 Adjustment · {x.label} ({x.category && categories[x.category]}){" "}
-                <b>{money(result?.normalized[i])}</b>
+                <b>
+                  Net result impact{" "}
+                  {money(result?.adjustment_impacts?.[i], true)}
+                </b>
               </div>
             ),
         )}
