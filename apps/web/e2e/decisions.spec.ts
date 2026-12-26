@@ -232,3 +232,121 @@ test("stale editor preserves edits and can save a separate alternative", async (
   ).toBeVisible();
   await expect(page.locator(".impact")).toHaveText("−$111.11");
 });
+
+test("review an exact target, recover history and close one owner", async ({
+  page,
+  browser,
+}) => {
+  const other = await browser.newPage();
+  await start(other);
+  await start(page);
+  await page.getByText("Should I add a shift?").click();
+  for (const [label, value] of [
+    ["Decision name", "Late shift"],
+    ["Loaded monthly cost ($)", "3000"],
+    ["New monthly sales ($)", "4000"],
+    ["Share of new sales kept (%)", "60"],
+  ])
+    await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByText("Save decision", { exact: true }).click();
+  await page.getByText("Add the February 2026 statement").click();
+  await expect(page.getByLabel("Statement month")).toHaveValue("2026-02");
+  await page.getByText("Create draft").click();
+  await page.getByText("Add line").click();
+  await page.getByLabel("Account", { exact: true }).fill("Sales");
+  await page.getByLabel("Amount ($)", { exact: true }).fill("2260");
+  await page.getByLabel("Category", { exact: true }).selectOption("sales");
+  for (const field of await page.locator(".coverage select").all())
+    await field.selectOption("zero");
+  await page.getByText("I reviewed all").click();
+  await page.getByText("Publish statement").click();
+  await page.getByText("Review Late shift").click();
+  await expect(page.locator(".review-gap")).toContainText("+$860");
+  await page.getByLabel("Did you carry").selectOption("Implemented");
+  await page.getByText("Save review").click();
+  await expect(page.getByText("Review history")).toBeVisible();
+  await widths(page, "outcome");
+  await page.getByText("February 2026 · Statement v1").click();
+  await page.getByText("Correct statement").click();
+  await page.getByText("Start correction").click();
+  await page.getByLabel("Amount ($)", { exact: true }).fill("2160");
+  await page.getByText("I reviewed all").click();
+  await page.getByText("Publish correction").click();
+  await page.getByText("Review Late shift").click();
+  await expect(page.locator(".review-gap")).toContainText("+$760");
+  await page.getByText("Statement v1 · Implemented").click();
+  await expect(page.locator(".review-gap")).toContainText("+$860");
+  async function download(name: string) {
+    const file = page.waitForEvent("download");
+    await page.getByText("Download " + name).click();
+    expect(await (await file).failure()).toBeNull();
+  }
+  await download("comparison CSV");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByText("Verify sign-in").click();
+  await expect(page.getByText(/Verified. Choose/)).toBeVisible();
+  await download("account ZIP");
+  await page.getByText("Review closure").click();
+  await page.getByText("Cancel", { exact: true }).click();
+  await page.reload();
+  await page.getByText("Review closure").click();
+  const close = page.getByText("Permanently close account");
+  await expect(close).toBeDisabled();
+  await page.getByLabel("Type the restaurant").fill("Synthetic Kitchen");
+  await close.click();
+  await expect(page.getByText(/Account closed. Purge requested/)).toBeVisible();
+  await other.reload();
+  await expect(other.getByText("Should I add a shift?")).toBeVisible();
+  await other.close();
+});
+
+test("full month review explains adverse and favorable effects at zoom", async ({
+  page,
+}) => {
+  await start(page);
+  await page.getByText("What sales do I need?").click();
+  await page.getByLabel("Decision name").fill("Rent and volume");
+  await page.getByLabel("Cost behavior").selectOption("fixed");
+  await page.getByLabel("I confirm").check();
+  await page.getByText("Save decision", { exact: true }).click();
+  await page.getByText("Add the February 2026 statement").click();
+  await page.getByText("Create draft").click();
+  await page.getByText("Save draft").click();
+  await expect(page.getByText("Draft saved")).toBeVisible();
+  for (const [i, label, category, amount] of [
+    [0, "Sales", "sales", "9900"],
+    [1, "Rent", "occupancy", "7800"],
+  ] as const) {
+    await page.getByText("Add line").click();
+    await page.getByLabel("Account", { exact: true }).nth(i).fill(label);
+    await page.getByLabel("Amount ($)", { exact: true }).nth(i).fill(amount);
+    await page
+      .getByLabel("Category", { exact: true })
+      .nth(i)
+      .selectOption(category);
+  }
+  for (const field of await page.locator(".coverage select").all())
+    await field.selectOption("zero");
+  await page.getByText("I reviewed all").click();
+  await page.getByText("Publish statement").click();
+  await page.getByText("Review Rent and volume").click();
+  await expect(page.locator(".review-gap")).toContainText("+$100");
+  await expect(page.getByText("+$200 · Favorable")).toBeVisible();
+  await expect(page.getByText("−$100 · Adverse")).toBeVisible();
+  await widths(page, "full-outcome");
+  await page.setViewportSize({ width: 1360, height: 920 });
+  await page.evaluate(() => {
+    document.body.style.zoom = "200%";
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    1360,
+  );
+  const answer = page.getByLabel("Did you carry");
+  await answer.focus();
+  await answer.press("i");
+  await expect(answer).toHaveValue("Implemented");
+  await answer.press("Tab");
+  await expect(page.getByText("Save review")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Review history")).toBeVisible();
+});

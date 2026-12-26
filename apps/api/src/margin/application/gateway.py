@@ -1,7 +1,7 @@
 """Transaction-scoped storage boundary used by the command and report services."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -16,6 +16,7 @@ def encode(value: object) -> str:
 
 class Gateway(Protocol):
     def run(self, sql: str, **params: Any) -> None: ...
+    def iterate(self, sql: str) -> Iterator[Row]: ...
     def rows(self, sql: str, **params: Any) -> Sequence[Row]: ...
     def one(self, sql: str, **params: Any) -> Row: ...
     def authorize(self, business_id: UUID, write: bool = False) -> None: ...

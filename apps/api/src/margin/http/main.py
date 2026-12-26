@@ -4,13 +4,13 @@ import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import firebase_admin
 from fastapi import APIRouter, Depends, FastAPI, Form, Header, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
@@ -38,17 +38,25 @@ from margin.application.contracts import (
     Setup,
 )
 from margin.application.decisions import (
-    Decisions,
+    Listing,
     Preview,
     SavePlan,
-    Selection,
     Source,
-    Summary,
     Version,
 )
 from margin.application.errors import Problem
+from margin.application.exports import Reports
+from margin.application.outcomes import (
+    Aligned,
+    Answer,
+    ComparisonSelection,
+    Confirmation,
+    Entry,
+    Receipt,
+    ReviewPage,
+)
 from margin.domain.planning import Scenario
-from margin.domain.statements import Basis, Convention, Inputs
+from margin.domain.statements import Basis, Convention, Inputs, Month
 
 
 @asynccontextmanager
@@ -69,6 +77,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 text("""SELECT current_user='margin_runtime' AND NOT rolsuper AND NOT rolbypassrls
                 AND NOT pg_has_role(current_user,'margin_migrate','MEMBER')
                 AND NOT has_schema_privilege(current_user,'public','CREATE')
+                AND (SELECT count(*)=3 FROM pg_class WHERE oid IN
+                  ('public.outcome_reviews'::regclass,'public.deletion_jobs'::regclass,'public.pilot_events'::regclass)
+                  AND relforcerowsecurity AND row_security_active(oid)
+                  AND NOT has_any_column_privilege(oid,'UPDATE')
+                  AND NOT has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER'))
+                AND NOT has_any_column_privilege('public.deletion_jobs','SELECT,INSERT')
+                AND NOT has_function_privilege('claim_deletion()','EXECUTE')
+                AND NOT has_function_privilege('finish_deletion(uuid)','EXECUTE')
+                AND NOT has_function_privilege('retention(boolean)','EXECUTE')
                 AND NOT rolcreaterole AND NOT rolcreatedb
                 AND row_security_active('public.businesses')
                 AND row_security_active('public.plans') AND row_security_active('public.plan_versions')
@@ -151,7 +168,7 @@ class Boundary:
                 )
             await send(event)
 
-        if private and req.method in ("POST", "PATCH", "PUT"):
+        if private and req.method in ("POST", "PATCH", "PUT", "DELETE"):
             multipart = req.headers.get("content-type", "").startswith("multipart/form-data")
             body = bytearray()
             async for chunk in req.stream():
@@ -233,23 +250,33 @@ async def one_file(request: Request) -> None:
 
 def session(
     request: Request, token: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
-) -> Iterator[Decisions]:
-    uid = verify("Bearer " + token.credentials if token else "")
+) -> Iterator[Reports]:
+    endpoint = request.scope["endpoint"]
+    closing = endpoint is close_account
+    exporting = endpoint is download
+    uid = verify(
+        "Bearer " + token.credentials if token else "",
+        closing or (exporting and request.query_params.get("scope") == "account"),
+    )
     with request.app.state.engine.begin() as conn:
-        read = request.method == "GET" or request.url.path.endswith(("/previews", "/comparisons"))
+        read = (request.method == "GET" and not exporting) or request.url.path.endswith(
+            ("/previews", "/comparisons")
+        )
         if read:
             conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         db = Store(conn, uid, request.state.rid)
-        if business := request.path_params.get("business_id"):
+        if not closing and db.one("SELECT closed_owner() closed")["closed"]:
+            raise Problem(401, "Account closed.")
+        if not closing and (business := request.path_params.get("business_id")):
             try:
                 bid = UUID(str(business))
             except ValueError as exc:
                 raise Problem(404, "Resource unavailable.") from exc
             db.authorize(bid, not read)
-        yield Decisions(db)
+        yield Reports(db)
 
 
-Use = Annotated[Decisions, Depends(session, scope="function")]
+Use = Annotated[Reports, Depends(session, scope="function")]
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 Tag = Annotated[str | None, Header(alias="If-Match")]
 
@@ -263,7 +290,9 @@ class ErrorResponse(BaseModel):
 
 api = APIRouter(
     prefix="/api/v1",
-    responses={code: {"model": ErrorResponse} for code in [401, 404, 409, 412, 413, 422, 429, 500]},
+    responses={
+        code: {"model": ErrorResponse} for code in [401, 403, 404, 409, 412, 413, 422, 429, 500]
+    },
 )
 
 
@@ -417,14 +446,16 @@ def preview(data: Scenario, service: Use) -> Preview:
 
 
 @b.get("/plans")
-def plans(service: Use, offset: Annotated[int, Query(ge=0, le=1000000)] = 0) -> list[Summary]:
-    return service.summaries(None, offset)
+def plans(
+    service: Use, target: Month | None = None, offset: Annotated[int, Query(ge=0, le=1000000)] = 0
+) -> list[Listing]:
+    return service.summaries(None, offset, target)
 
 
 @b.get("/plans/{id}/versions")
 def history(
     id: UUID, service: Use, offset: Annotated[int, Query(ge=0, le=1000000)] = 0
-) -> list[Summary]:
+) -> list[Listing]:
     return service.summaries(id, offset)
 
 
@@ -451,8 +482,56 @@ def revise_plan(
 
 
 @b.post("/comparisons")
-def comparison(data: Selection, service: Use) -> list[Version]:
-    return service.compare_plans(data)
+def comparison(data: ComparisonSelection, service: Use) -> list[Aligned]:
+    return service.aligned(data)
+
+
+@b.get("/outcomes/{version}")
+def outcome(
+    version: UUID, service: Use, revision: UUID | None = None, review: UUID | None = None
+) -> ReviewPage:
+    return service.outcome(service.version(None, version), revision, review)
+
+
+@b.post("/reviews")
+def record_review(data: Answer, key: Key, service: Use) -> Entry:
+    return service.review(data, key)
+
+
+@b.get(
+    "/export",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/csv": {}, "application/zip": {}}}},
+)
+def download(
+    scope: Literal["statement", "comparison", "account"],
+    service: Use,
+    versions: Annotated[list[UUID] | None, Query(max_length=3)] = None,
+    revision: UUID | None = None,
+    review: UUID | None = None,
+) -> Response:
+    raw, ref = service.export(scope, revision, versions, review)
+    archive = scope == "account"
+    filename = "margin-" + scope + (".zip" if archive else ".csv")
+    return StreamingResponse(
+        (raw[i : i + 65536] for i in range(0, len(raw), 65536)),
+        media_type="application/zip" if archive else "text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(raw)),
+            "X-Export-ID": str(ref),
+        },
+    )
+
+
+@b.post("/exports/{ref}/completed", status_code=204)
+def completion(ref: UUID, service: Use) -> None:
+    service.completed(ref)
+
+
+@b.delete("", status_code=202)
+def close_account(business_id: UUID, data: Confirmation, key: Key, service: Use) -> Receipt:
+    return service.close(business_id, data, key)
 
 
 api.include_router(b)

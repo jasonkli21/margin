@@ -1,3 +1,4 @@
+import { Account } from "./Portability";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -124,6 +125,7 @@ export function Settings({ b }: { b: Business }) {
       <h1 className="mb-6">Settings</h1>
       <div className="stack">
         <Setup b={settings.data.business} />
+        <Account b={settings.data.business} />
         <Rules b={b} rules={rules.data} />
         <section className="card panel">
           <h2>Saved mappings</h2>

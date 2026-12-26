@@ -1,6 +1,6 @@
 # Working on Margin
 
-Read the current phase plan and all four companion specifications under `docs/` before changing product behavior. Start with `git status --short`. Preserve user changes and the five original specifications. Record new decisions in a separate implementation note. The current release boundary is P1–P7, including decisions, targets and reviewed rebases. Phase 3 owns outcomes, exports and deletion. Never add empty navigation for future phases.
+Read the current phase plan and all four companion specifications under `docs/` before changing product behavior. Start with `git status --short`. Preserve user changes and the five original specifications. Record new decisions in a separate implementation note. The current release boundary is Phase 3, P1–P8, including outcome reviews, portability, retention, account closure and recovery. Keep maintenance privileges separate from the service. Never add empty navigation for future phases.
 
 ## Boundaries
 

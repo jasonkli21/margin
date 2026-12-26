@@ -43,6 +43,7 @@ class Service:
     def replay[T: Model](
         self, operation: str, key: UUID, payload: object, model: type[T]
     ) -> T | None:
+        self.db.run("SELECT expire_keys()")
         rows = self.db.rows(
             """SELECT request_hash,response FROM write_receipts WHERE business_id=:b
             AND actor=:s AND operation=:op AND key=:key""",
@@ -181,7 +182,7 @@ class Service:
 
     def draft_row(self, id: UUID) -> Row:
         return self.db.one(
-            """SELECT d.*,to_char(p.month,'YYYY-MM') AS month,p.current_revision_id,p.lock_version
+            """SELECT d.*,greatest(d.updated_at+interval '30 days',d.grace_until) expires_at,to_char(p.month,'YYYY-MM') AS month,p.current_revision_id,p.lock_version
          FROM drafts d JOIN periods p ON p.business_id=d.business_id AND p.id=d.period_id
          WHERE d.business_id=:b AND d.id=:id""",
             id=id,
@@ -200,6 +201,7 @@ class Service:
         checked = self.check(data, imported, row["month"])
         return Draft(
             id=id,
+            expires_at=row["expires_at"],
             month=row["month"],
             version=row["version"],
             base=row["base_revision_id"],
@@ -471,7 +473,9 @@ class Service:
     def periods(self, offset: int, limit: int) -> list[Period]:
         rows = self.db.rows(
             """SELECT to_char(p.month,'YYYY-MM') AS month,p.current_revision_id AS current,
-          d.id draft,d.version draft_version,r.engine_version engine,r.inputs->'data'->>'basis' basis,r.inputs->>'zone' zone,r.totals->'totals'->'amounts'->>'profit' profit,
+          d.id draft,d.version draft_version,
+          CASE WHEN greatest(d.updated_at+interval '30 days',d.grace_until)<=now()+interval '7 days'
+          THEN greatest(d.updated_at+interval '30 days',d.grace_until) END draft_expiry,r.engine_version engine,r.inputs->'data'->>'basis' basis,r.inputs->>'zone' zone,r.totals->'totals'->'amounts'->>'profit' profit,
           ARRAY(SELECT h.id FROM revisions h WHERE h.business_id=:b AND h.period_id=p.id ORDER BY sequence DESC) history
           FROM periods p LEFT JOIN drafts d ON d.business_id=p.business_id AND d.period_id=p.id
           LEFT JOIN revisions r ON r.business_id=p.business_id AND r.id=p.current_revision_id

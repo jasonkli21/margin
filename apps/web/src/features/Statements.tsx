@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Plus, Download, FileText, Upload } from "lucide-react";
@@ -58,6 +58,12 @@ export function PeriodList({ items }: { items: Period[] }) {
               )}
             </div>
           </div>
+          {p.draft_expiry && (
+            <p className="note">
+              Draft expires {new Date(p.draft_expiry).toLocaleString()}. Resume
+              and save it to keep it for another 30 days.
+            </p>
+          )}
           {p.current && (
             <small>
               {p.basis} basis · Operating profit {money(p.profit)}
@@ -90,14 +96,19 @@ export function Start({
   correction?: Period;
   close?: () => void;
 }) {
-  const [active, set] = useState(!!correction);
+  const [params] = useSearchParams();
+  const target = params.get("month") || "";
+  const requested = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(target) ? target : "";
+  const [active, set] = useState(!!correction || !!requested);
   const [csv, upload] = useState(false);
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: b.zone,
     year: "numeric",
     month: "2-digit",
   }).format();
-  const [date, select] = useState(correction?.month || shift(today, -1));
+  const [date, select] = useState(
+    correction?.month || requested || shift(today, -1),
+  );
   const [basis, change] = useState(b.basis);
   const current = items.find((p) => p.month === date);
   const navigate = useNavigate();
@@ -156,7 +167,9 @@ export function Start({
               <h2>Add your first month</h2>
               <p>
                 Find last month’s profit and loss report in your accounting
-                software or ask your bookkeeper for a monthly statement.
+                software or ask your bookkeeper for a monthly statement. Publish
+                it, save a decision, then review it when the target month
+                closes.
               </p>
               <div className="actions">
                 <button

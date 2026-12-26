@@ -1,3 +1,5 @@
+import { Review } from "./Review";
+import { ExportFile } from "../Portability";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -22,8 +24,8 @@ import { Modeler, questions, type Question } from "./Modeler";
 import type { Version } from "./form";
 import "./decisions.css";
 
-type Summary = Schema["Summary"];
-function record(v: Summary) {
+type Summary = Schema["Listing"];
+function record(v: Summary | Version) {
   return "/decisions?plan=" + v.plan_id + "&version=" + v.id;
 }
 function status(v: Summary) {
@@ -109,7 +111,8 @@ function Row({
               {month(v.target_month)}
             </small>
             <small>
-              {status(v)} · {month(v.month)} v{v.revision_number} · {v.basis} ·{" "}
+              {v.outcome_status} · {status(v)} · {month(v.month)} v
+              {v.revision_number} · {v.basis} ·{" "}
               {v.imported ? "Reconciled CSV" : "Self-reported"}
             </small>
           </div>
@@ -323,6 +326,7 @@ function Saved({ b, v }: { b: Business; v: Version }) {
           Retired model. Review an upgrade before recalculating.
         </div>
       )}
+      <Review key={v.id} b={b} v={v} />
       <div className="workspace">
         <div className="stack">
           <section className="card panel stack">
@@ -432,14 +436,26 @@ function Compare({ b, ids }: { b: Business; ids: string }) {
   const data = useQuery({
     queryKey: [b.id, "comparison", ids],
     queryFn: ({ signal }) =>
-      request<Version[]>(prefix(b) + "/comparisons", {
+      request<Schema["Aligned"][]>(prefix(b) + "/comparisons", {
         method: "POST",
         signal,
         body: { versions: ids.split(",") },
       }),
   });
   if (data.error) return <Failure error={data.error} retry={data.refetch} />;
-  return data.data ? <Comparison versions={data.data} /> : <Loading />;
+  return data.data ? (
+    <>
+      <ExportFile
+        b={b}
+        scope="comparison"
+        revision={data.data[0].outcome?.actual.revision}
+        versions={data.data.map((v) => v.id)}
+      />
+      <Comparison versions={data.data} />
+    </>
+  ) : (
+    <Loading />
+  );
 }
 export function Decisions({ b }: { b: Business }) {
   const [params] = useSearchParams();

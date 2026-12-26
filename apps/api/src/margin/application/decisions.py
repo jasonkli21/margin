@@ -6,11 +6,11 @@ from uuid import UUID, uuid4
 
 from pydantic import Field
 
+from margin.domain.outcomes import Expectation
 from margin.domain.planning import (
     ENGINE,
     Baseline,
     InvalidPlan,
-    Projection,
     Scenario,
     baseline,
     check_calendar,
@@ -27,10 +27,7 @@ class Source(Model):
     current_revision: UUID
 
 
-class Preview(Source):
-    inputs: Scenario
-    result: Projection
-    engine_version: str
+class Preview(Source, Expectation):
     preview_hash: str
 
 
@@ -64,6 +61,10 @@ class Summary(Model):
     retired: bool
 
 
+class Listing(Summary):
+    outcome_status: str
+
+
 class Version(Summary):
     preview: Preview
 
@@ -83,8 +84,8 @@ JOINS = """
 FROM plan_versions v JOIN plans t ON t.business_id=v.business_id AND t.id=v.plan_id
 JOIN revisions r ON r.business_id=v.business_id AND r.id=v.baseline_id
 JOIN periods p ON p.business_id=v.business_id AND p.id=r.period_id
-WHERE v.business_id=:b
 """
+SCOPE = " WHERE v.business_id=:b"
 
 
 class Decisions(Service):
@@ -137,14 +138,30 @@ class Decisions(Service):
             ),
         )
 
-    def summaries(self, plan: UUID | None, offset: int) -> list[Summary]:
+    def summaries(self, plan: UUID | None, offset: int, target: str | None = None) -> list[Listing]:
         condition = " AND v.plan_id=:plan" if plan else " AND v.id=t.current_id"
+        if target:
+            condition = " AND v.target=cast(:target as date)"
         # now() reflects transaction start, which can precede the business lock.
         order = "v.sequence DESC" if plan else "v.created_at DESC,v.id"
         rows = self.db.rows(
-            SUMMARY + JOINS + condition + f" ORDER BY {order} LIMIT 50 OFFSET :offset",
+            SUMMARY
+            + """, CASE
+          WHEN actual.current_revision_id IS NULL THEN 'Awaiting statement'
+          WHEN EXISTS(SELECT FROM outcome_reviews o WHERE o.business_id=:b AND o.version_id=v.id
+            AND o.revision_id=actual.current_revision_id) THEN 'Reviewed'
+          WHEN EXISTS(SELECT FROM outcome_reviews o WHERE o.business_id=:b AND o.version_id=v.id)
+            THEN 'Updated actuals' ELSE 'Ready to review' END outcome_status
+          """
+            + JOINS
+            + """LEFT JOIN periods actual ON actual.business_id=v.business_id
+            AND actual.location_id=p.location_id AND actual.month=v.target"""
+            + SCOPE
+            + condition
+            + f" ORDER BY {order} LIMIT 50 OFFSET :offset",
             engine=ENGINE,
             offset=offset,
+            target=target + "-01" if target else None,
             plan=plan,
         )
         if plan and not rows:
@@ -152,13 +169,16 @@ class Decisions(Service):
                 "SELECT 1 FROM plans WHERE business_id=:b AND id=:plan AND current_id IS NOT NULL",
                 plan=plan,
             )
-        return [Summary.model_validate(row) for row in rows]
+        return [Listing.model_validate(row) for row in rows]
 
     def version(self, plan: UUID | None, version: UUID | None) -> Version:
         condition = " AND v.plan_id=:plan" if plan else ""
         condition += " AND v.id=:id" if version else " AND v.id=t.current_id"
         row = self.db.one(
-            SUMMARY + ",v.snapshot" + JOINS + condition, plan=plan, id=version, engine=ENGINE
+            SUMMARY + ",v.snapshot" + JOINS + SCOPE + condition,
+            plan=plan,
+            id=version,
+            engine=ENGINE,
         )
         return Version(
             **{k: v for k, v in row.items() if k != "snapshot"},

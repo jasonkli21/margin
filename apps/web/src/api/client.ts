@@ -6,6 +6,11 @@ import {
   signInWithPopup,
   signInAnonymously,
   signOut,
+  reauthenticateWithPopup,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  updateEmail,
+  updatePassword,
   type Auth,
 } from "firebase/auth";
 import type { components } from "./types";
@@ -62,6 +67,7 @@ export async function request<T>(
     version?: number;
     key?: string;
     signal?: AbortSignal;
+    download?: string;
   } = {},
 ): Promise<T> {
   const { method = "GET", body, version, key, signal } = options;
@@ -88,6 +94,8 @@ export async function request<T>(
     headers,
     body: body instanceof FormData ? body : JSON.stringify(body),
   });
+  if (user && user !== auth.currentUser)
+    throw new ApiError(401, "Session changed.");
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     if (response.status === 401 && user && user === auth.currentUser) {
@@ -102,7 +110,26 @@ export async function request<T>(
       ].join(" "),
     );
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  if (options.download) {
+    const blob = await response.blob();
+    if (user !== auth.currentUser) throw new ApiError(401, "Session changed.");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = options.download;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const ref = response.headers.get("X-Export-ID");
+    if (ref)
+      void request(
+        path.split("/export?")[0] + "/exports/" + ref + "/completed",
+        { method: "POST" },
+      ).catch(() => undefined);
+    return undefined as T;
+  }
+  const result = response.status === 204 ? undefined : await response.json();
+  if (user && user !== auth.currentUser)
+    throw new ApiError(401, "Session changed.");
+  return result as T;
 }
 export const prefix = (b: Business) => "/businesses/" + b.id;
 export async function periods(b: Business) {
@@ -117,4 +144,23 @@ export async function periods(b: Business) {
 }
 export function changed() {
   return cache.invalidateQueries();
+}
+
+// Anonymous emulator users have no reusable credential. Give only this demo
+// identity a disposable password and perform a real emulator sign-in challenge.
+export async function verifyAgain() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in again.");
+  if (local) {
+    const email = user.email || crypto.randomUUID() + "@example.invalid";
+    const password = crypto.randomUUID();
+    if (!user.email) await updateEmail(user, email);
+    await updatePassword(user, password);
+    await reauthenticateWithCredential(
+      user,
+      EmailAuthProvider.credential(email, password),
+    );
+  } else await reauthenticateWithPopup(user, new GoogleAuthProvider());
+  if (user !== auth.currentUser) throw new Error("Session changed.");
+  await user.getIdToken(true);
 }

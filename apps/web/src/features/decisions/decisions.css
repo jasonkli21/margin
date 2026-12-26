@@ -187,3 +187,52 @@
     scroll-padding-top: 120px;
   }
 }
+
+.review {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.review-gap {
+  display: flex;
+  gap: 0.875rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.review-gap strong {
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+  letter-spacing: -0.035em;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: right;
+  column-gap: 0.5rem;
+  row-gap: 0.7rem;
+}
+.review-grid > :first-child,
+.review-row > :first-child {
+  text-align: left;
+}
+.review-row {
+  display: contents;
+}
+.review .actions {
+  align-items: flex-end;
+}
+.review small {
+  display: block;
+}
+@media (max-width: 600px) {
+  .review-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 0.8rem;
+  }
+  .review-grid > :first-child {
+    display: none;
+  }
+  .review-row > :first-child {
+    grid-column: 1/-1;
+    border-top: 1px solid #ddd9d2;
+    padding-top: 0.65rem;
+  }
+}

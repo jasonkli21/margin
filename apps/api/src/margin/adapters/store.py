@@ -1,5 +1,6 @@
 """Request-local SQL gateway. All scoped statements bind :b even under RLS."""
 
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
@@ -20,6 +21,12 @@ class Store:
 
     def run(self, sql: str, **params: Any) -> None:
         self.conn.execute(text(sql), dict(b=self.b, s=self.subject, **params))
+
+    def iterate(self, sql: str) -> Iterator[Row]:
+        with self.conn.execute(
+            text(sql), {"b": self.b}, execution_options={"yield_per": 2}
+        ) as result:
+            yield from result.mappings()
 
     def rows(self, sql: str, **params: Any) -> list[RowMapping]:
         return list(
@@ -42,6 +49,7 @@ class Store:
         # Serialize owner commands before reading baselines or checking receipts.
         if write:
             self.one("SELECT 1 FROM businesses WHERE business_id=:b FOR UPDATE")
+            self.one("SELECT 1 FROM memberships WHERE business_id=:b AND subject=:s AND active")
 
     def audit(self, action: str, ref: UUID, previous: UUID | None = None) -> None:
         self.run(
@@ -52,6 +60,23 @@ class Store:
             prev=previous,
             rid=self.request_id,
         )
+
+        event = {
+            "setup": "setup_started",
+            "draft": "preview_ready",
+            "replace": "preview_ready",
+            "publish": "published",
+            "correct": "published",
+            "decision": "scenario_saved",
+            "rebase": "scenario_saved",
+            "review": "outcome_reviewed",
+        }.get(action)
+        if event:
+            self.run(
+                "INSERT INTO pilot_events(business_id,event,ref) VALUES(:b,:event,:ref) ON CONFLICT DO NOTHING",
+                event=event,
+                ref=ref,
+            )
 
     def inputs(self, row: Row, published: bool = False) -> Inputs:
         table = "statement_lines" if published else "draft_lines"

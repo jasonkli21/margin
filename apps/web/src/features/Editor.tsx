@@ -143,11 +143,11 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
       window.removeEventListener("beforeunload", prevent);
     };
   }, [dirty, form, version, path]);
-  async function save() {
-    if (!dirty) return draft;
+  async function save(renew = false) {
+    if (!dirty && !renew) return draft;
     const saved = await request<Draft>(path, {
       method: "PATCH",
-      body: serialize(form),
+      body: dirty ? serialize(form) : draft.inputs,
       version,
     });
     setDraft(saved);
@@ -188,6 +188,12 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
             {draft.base ? "Correction draft" : "Draft"} ·{" "}
             {imported ? "CSV import" : "Self-reported"} · USD
           </small>
+          {draft.expires_at && (
+            <small>
+              Draft expires {new Date(draft.expires_at).toLocaleDateString()}.
+              Save to keep for 30 days.
+            </small>
+          )}
         </div>
         <div className="actions">
           <span role="status">
@@ -196,7 +202,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
           <button
             onClick={() =>
               task.run(async () => {
-                await save();
+                await save(true);
               })
             }
           >

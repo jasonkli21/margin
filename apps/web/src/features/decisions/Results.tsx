@@ -1,13 +1,7 @@
 import { money, month, percent } from "../../ui";
 import type { Schema } from "../../api/client";
 import { categories } from "../../api/catalog.json";
-import {
-  type Preview,
-  type Version,
-  type Base,
-  displayRate,
-  drivers,
-} from "./form";
+import { type Preview, type Base, displayRate, drivers } from "./form";
 
 export function SourceLabel({ base }: { base: Base }) {
   return (
@@ -247,7 +241,7 @@ export function assumptions(p: Preview): [string, string][] {
   return rows;
 }
 
-export function Comparison({ versions }: { versions: Version[] }) {
+export function Comparison({ versions }: { versions: Schema["Aligned"][] }) {
   const first = versions[0];
   const hasGoal = versions.some((v) => v.preview.result.target);
   const values = versions.map((v) => {
@@ -256,6 +250,12 @@ export function Comparison({ versions }: { versions: Version[] }) {
     return [
       money(r.profit_delta_cents, true),
       money(r.profit_cents),
+      ...(first.outcome
+        ? [
+            v.outcome?.blocked ||
+              money(v.outcome?.summary?.[0]?.difference, true),
+          ]
+        : []),
       money(r.sales_cents),
       money(r.costs_cents),
       percent(r.margin),
@@ -265,7 +265,7 @@ export function Comparison({ versions }: { versions: Version[] }) {
         ? [money(r.target?.sales_cents), r.target?.whole_checks ?? "—"]
         : []),
       v.engine + (v.retired ? " · Retired" : ""),
-      r.warnings.join(" ") || "None",
+      (v.outcome?.warnings ?? r.warnings).join(" ") || "None",
       [...new Set([...r.required.reasons, ...(r.target?.reasons ?? [])])].join(
         " ",
       ) || "No target warnings",
@@ -275,6 +275,7 @@ export function Comparison({ versions }: { versions: Version[] }) {
   const rows = [
     "Profit change",
     "Planned profit",
+    ...(first.outcome ? ["Reported profit vs. plan"] : []),
     "Sales",
     first.mode === "full" ? "Operating costs" : "Costs incl. displacement",
     "Margin",
@@ -294,9 +295,18 @@ export function Comparison({ versions }: { versions: Version[] }) {
       </h2>
       <SourceLabel base={first.preview.baseline} />
       <div>
-        Actual profit {money(first.preview.baseline.totals.amounts.profit)} ·
+        Baseline profit {money(first.preview.baseline.totals.amounts.profit)} ·
         Rows marked “Different” vary across versions.
       </div>
+      {first.outcome && (
+        <div className="note">
+          Reported operating profit ·{" "}
+          {money(first.outcome.actual.totals.amounts.profit)} · v
+          {first.outcome.actual.sequence} · {first.outcome.actual.basis} ·{" "}
+          {first.outcome.actual.imported ? "Reconciled CSV" : "Self-reported"}.
+          Other changes may have contributed.
+        </div>
+      )}
       {first.baseline_id !== first.current_revision && (
         <div className="note">
           Superseded baseline · All figures use the original statement.

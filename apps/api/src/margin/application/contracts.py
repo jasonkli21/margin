@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -89,6 +90,7 @@ class Publish(Model):
 
 
 class Draft(Create):
+    expires_at: datetime | None = Field(None, exclude_if=lambda value: value is None)
     id: UUID
     version: int
     imported: bool
@@ -129,6 +131,7 @@ class Period(Model):
     current: UUID | None
     draft: UUID | None
     draft_version: int | None
+    draft_expiry: datetime | None = None
     history: list[UUID]
     basis: Basis | None
     profit: str | None

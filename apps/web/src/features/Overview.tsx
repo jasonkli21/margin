@@ -1,3 +1,4 @@
+import { ExportFile } from "./Portability";
 import { useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -118,7 +119,20 @@ export function Sample({ start }: { start: () => void }) {
         <PeriodList items={items} />
       </>
     );
-  return <Dashboard items={items} sample={query.data} />;
+  return (
+    <>
+      <Dashboard items={items} sample={query.data} />
+      <details className="card panel">
+        <summary>Worked example · Reviewing a decision</summary>
+        <p>
+          A fictional café earned $2,000 in January and planned $2,700 for
+          February. Reported profit was $2,260. That’s $260 up from January but
+          $440 below plan. Sales fell $200 short and costs exceeded plan by
+          $240. A monthly total cannot tell us what a single shift earned.
+        </p>
+      </details>
+    </>
+  );
 }
 export function Overview({ b }: { b: Business }) {
   const q = useQuery({
@@ -248,6 +262,12 @@ function Dashboard({
           )}
         </div>
       </div>
+      {b && (
+        <div className="spread">
+          <ExportFile b={b} scope="statement" revision={r.id} />
+          {!superseded && <Related b={b} target={r.month} />}
+        </div>
+      )}
       {q.data?.reason && <div className="note">{q.data.reason}</div>}
       {old &&
         bridge &&
@@ -710,5 +730,28 @@ function Trend({
         ))}
       </details>
     </section>
+  );
+}
+
+function Related({ b, target }: { b: Business; target: string }) {
+  const q = useQuery({
+    queryKey: [b.id, "related", target],
+    queryFn: () =>
+      request<Schema["Listing"][]>(prefix(b) + "/plans?target=" + target),
+  });
+  if (!q.data?.length) return null;
+  return (
+    <div className="actions">
+      {q.data.slice(0, 3).map((v) => (
+        <Link
+          key={v.id}
+          className="link"
+          to={"/decisions?plan=" + v.plan_id + "&version=" + v.id}
+        >
+          Review {v.name} · v{v.sequence}
+        </Link>
+      ))}
+      {q.data.length > 3 && <Link to="/decisions">All decisions</Link>}
+    </div>
   );
 }

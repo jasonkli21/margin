@@ -35,7 +35,9 @@ import { Failure, Loading, Modal, useTask } from "./ui";
 import { Overview, Sample } from "./features/Overview";
 import { Settings, Setup } from "./features/Settings";
 import { Statements } from "./features/Statements";
-import { Editor } from "./features/Editor";
+const Editor = lazy(() =>
+  import("./features/Editor").then(({ Editor }) => ({ default: Editor })),
+);
 
 const Decisions = lazy(() =>
   import("./features/decisions/Decisions").then(({ Decisions }) => ({
@@ -44,6 +46,7 @@ const Decisions = lazy(() =>
 );
 function Shell() {
   const [user, setUser] = useState<string | null>();
+  const [receipt, setReceipt] = useState<string>();
   const [expired, setExpired] = useState(false);
   const [access, setAccess] = useState(false);
   const [failed, setFailed] = useState<unknown>();
@@ -53,6 +56,11 @@ function Shell() {
   const task = useTask();
   useEffect(() => {
     let unsubscribe: undefined | (() => void);
+    const closed = (e: Event) => {
+      setReceipt((e as CustomEvent<string>).detail);
+      navigate("/", { replace: true });
+    };
+    window.addEventListener("closed", closed);
     const end = () => {
       setExpired(true);
       setAccess(true);
@@ -68,9 +76,10 @@ function Shell() {
       .catch(setFailed);
     return () => {
       unsubscribe?.();
+      window.removeEventListener("closed", closed);
       window.removeEventListener("expired", end);
     };
-  }, []);
+  }, [navigate]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
@@ -159,7 +168,14 @@ function Shell() {
       </header>
       <main className="wrap">
         {!user ? (
-          <Sample start={start} />
+          <>
+            {receipt && (
+              <div className="note" role="status">
+                Account closed. Purge requested. Keep your receipt · {receipt}
+              </div>
+            )}
+            <Sample start={start} />
+          </>
         ) : me.error && !business ? (
           <Failure error={me.error} retry={me.refetch} />
         ) : !business ? (
@@ -176,7 +192,14 @@ function Shell() {
             />
             <Route path="/" element={<Overview b={business} />} />
             <Route path="/statements" element={<Statements b={business} />} />
-            <Route path="/statements/:id" element={<Editor b={business} />} />
+            <Route
+              path="/statements/:id"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <Editor b={business} />
+                </Suspense>
+              }
+            />
             <Route path="/settings" element={<Settings b={business} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -205,6 +228,7 @@ function Shell() {
             onClick={() =>
               task.run(async () => {
                 await login();
+                setReceipt(undefined);
                 setAccess(false);
                 setExpired(false);
                 navigate("/");

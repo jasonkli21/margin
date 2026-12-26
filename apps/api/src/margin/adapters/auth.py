@@ -48,7 +48,14 @@ _lock = Lock()
 _windows: OrderedDict[str, deque[float]] = OrderedDict()
 
 
-def verify(header: str) -> str:
+def recent(value: object) -> None:
+    now = int(time.time())
+    window = int(os.getenv("RECENT_AUTH_SECONDS", "300"))
+    if type(value) is not int or not 0 <= now - value <= window or not 1 <= window <= 900:
+        raise Problem(403, "Sign in again to verify your identity, then retry this action.")
+
+
+def verify(header: str, sensitive: bool = False) -> str:
     try:
         if not header.startswith("Bearer ") or len(header) > 8192:
             raise ValueError
@@ -62,6 +69,8 @@ def verify(header: str) -> str:
             raise ValueError
     except Exception as exc:
         raise Problem(401, "Session expired. Sign in again.") from exc
+    if sensitive:
+        recent(claims.get("auth_time"))
     with _lock:
         now = time.monotonic()
         window = _windows.setdefault(uid, deque())
