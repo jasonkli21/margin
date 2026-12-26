@@ -1,0 +1,7 @@
+environment          = "production"
+project              = "replace-production-project"
+region               = "us-central1"
+image                = "replace-with-image-at-digest"
+runtime_account      = "margin@replace-production-project.iam.gserviceaccount.com"
+migration_account    = "margin-migrate@replace-production-project.iam.gserviceaccount.com"
+firebase_web_api_key = "replace-with-public-web-config"

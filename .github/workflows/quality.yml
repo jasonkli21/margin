@@ -1,0 +1,87 @@
+name: Verify and package
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      staging:
+        type: boolean
+        description: Release verified image to preconfigured staging
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: npm install -g pnpm@11.25.0
+      - run: make bootstrap
+      - run: make contracts && git diff --exit-code
+      - run: make check
+      - run: make db && make migrate
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Verify against synthetic infrastructure
+        run: |
+          make auth > "$RUNNER_TEMP/auth.log" 2>&1 &
+          curl --retry 45 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:9099/ >/dev/null
+          make test
+          make api > "$RUNNER_TEMP/api.log" 2>&1 &
+          make web > "$RUNNER_TEMP/web.log" 2>&1 &
+          for url in http://127.0.0.1:8000/health http://127.0.0.1:5173; do
+            curl --retry 30 --retry-delay 1 --retry-all-errors -fsS "$url" >/dev/null
+          done
+          make e2e
+      - run: docker build -t margin:verified .
+      - run: IMAGE=margin:verified make smoke
+      - if: github.event_name == 'workflow_dispatch' && inputs.staging && github.ref == 'refs/heads/main'
+        run: docker save margin:verified | gzip > "$RUNNER_TEMP/margin.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.staging && github.ref == 'refs/heads/main'
+        with:
+          name: verified
+          path: ${{ runner.temp }}/margin.tar.gz
+          retention-days: 1
+  staging:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.staging && github.ref == 'refs/heads/main'
+    environment: staging
+    concurrency: staging
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified
+      - run: docker load -i margin.tar.gz
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - env:
+          REGION: ${{ vars.REGION }}
+          IMAGE: ${{ vars.IMAGE }}
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "${IMAGE%%/*}" --quiet
+          docker tag margin:verified "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          [[ "$ref" == "$IMAGE@sha256:"* ]]
+          gcloud run jobs update margin-migrate --region "$REGION" --image "$ref"
+          gcloud run jobs execute margin-migrate --region "$REGION" --wait
+          gcloud run services update margin --region "$REGION" --image "$ref" --no-traffic --tag check
+          url=$(gcloud run services describe margin --region "$REGION" --format=json | jq -r '.status.traffic[] | select(.tag=="check") | .url')
+          curl -fsS "$url/health" | grep -q '"ok"'
+          gcloud run services update-traffic margin --region "$REGION" --to-tags check=100
+          echo "Staging image $ref" >> "$GITHUB_STEP_SUMMARY"

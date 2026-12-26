@@ -1,0 +1,7 @@
+environment          = "staging"
+project              = "replace-staging-project"
+region               = "us-central1"
+image                = "replace-with-image-at-digest"
+runtime_account      = "margin@replace-staging-project.iam.gserviceaccount.com"
+migration_account    = "margin-migrate@replace-staging-project.iam.gserviceaccount.com"
+firebase_web_api_key = "replace-with-public-web-config"

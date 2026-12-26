@@ -1,0 +1,128 @@
+{
+  "categories": {
+    "sales": "Operating sales",
+    "discounts": "Returns & discounts",
+    "cogs": "Cost of goods sold",
+    "labor": "Wages & salaries",
+    "employer": "Employer taxes & benefits",
+    "owner": "Owner wages",
+    "occupancy": "Occupancy",
+    "utilities": "Utilities",
+    "other": "Other operating costs",
+    "depreciation": "Depreciation & amortization",
+    "income": "Other income",
+    "interest": "Interest",
+    "nonoperating": "Nonoperating expenses",
+    "tax": "Income tax"
+  },
+  "coverage": {
+    "cogs": "Ingredients",
+    "labor": "Wages",
+    "employer": "Employer costs",
+    "occupancy": "Rent",
+    "utilities": "Utilities",
+    "other": "Other expenses"
+  },
+  "sources": {
+    "sales": [
+      "sales"
+    ],
+    "discounts": [
+      "discounts"
+    ],
+    "cogs": [
+      "cogs"
+    ],
+    "labor": [
+      "labor"
+    ],
+    "employer": [
+      "employer"
+    ],
+    "owner": [
+      "owner"
+    ],
+    "occupancy": [
+      "occupancy"
+    ],
+    "utilities": [
+      "utilities"
+    ],
+    "other": [
+      "other"
+    ],
+    "depreciation": [
+      "depreciation"
+    ],
+    "income": [
+      "income"
+    ],
+    "interest": [
+      "interest"
+    ],
+    "nonoperating": [
+      "nonoperating"
+    ],
+    "tax": [
+      "tax"
+    ],
+    "net_sales": [
+      "discounts",
+      "sales"
+    ],
+    "gross": [
+      "cogs",
+      "discounts",
+      "sales"
+    ],
+    "loaded": [
+      "employer",
+      "labor",
+      "owner"
+    ],
+    "prime": [
+      "cogs",
+      "employer",
+      "labor",
+      "owner"
+    ],
+    "costs": [
+      "cogs",
+      "depreciation",
+      "employer",
+      "labor",
+      "occupancy",
+      "other",
+      "owner",
+      "utilities"
+    ],
+    "profit": [
+      "cogs",
+      "depreciation",
+      "discounts",
+      "employer",
+      "labor",
+      "occupancy",
+      "other",
+      "owner",
+      "sales",
+      "utilities"
+    ],
+    "net": [
+      "sales",
+      "discounts",
+      "cogs",
+      "labor",
+      "employer",
+      "owner",
+      "occupancy",
+      "utilities",
+      "other",
+      "depreciation",
+      "income",
+      "interest",
+      "nonoperating",
+      "tax"
+    ]
+  }
+}

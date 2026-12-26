@@ -1,0 +1,16 @@
+account_key,label,amount,category
+4000,Food sales,95000.00,sales
+4010,Beverage sales,25000.00,sales
+4020,Other sales,5000.00,sales
+5000,Ingredients,36250.00,cogs
+6000,Wages,35000.00,labor
+6010,Employer costs,6250.00,employer
+7000,Rent,12000.00,occupancy
+7100,Utilities,3500.00,utilities
+7200,Insurance,1500.00,other
+7300,Processing,3250.00,other
+7400,Delivery,2500.00,other
+7500,Marketing,1500.00,other
+7600,Maintenance,2000.00,other
+7700,Software,750.00,other
+7800,Other,3000.00,other

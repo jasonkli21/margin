@@ -1,0 +1,7 @@
+packages:
+  - apps/web
+allowBuilds:
+  esbuild: true
+  protobufjs: false
+  re2: false
+  '@firebase/util': false

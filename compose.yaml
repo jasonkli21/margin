@@ -1,0 +1,18 @@
+name: margin
+services:
+  db:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:55481:5432"]
+    environment:
+      POSTGRES_DB: margin
+      POSTGRES_PASSWORD: local_admin
+    volumes:
+      - ./infra/local.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d margin"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:

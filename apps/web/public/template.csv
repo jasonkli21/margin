@@ -1,0 +1,5 @@
+account_key,label,amount,category
+4000,Food sales,10000.00,sales
+5000,Ingredients,3000.00,cogs
+6000,Loaded payroll,3500.00,labor
+7000,Rent,1500.00,occupancy
