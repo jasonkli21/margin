@@ -37,8 +37,17 @@ from margin.application.contracts import (
     Settings,
     Setup,
 )
+from margin.application.decisions import (
+    Decisions,
+    Preview,
+    SavePlan,
+    Selection,
+    Source,
+    Summary,
+    Version,
+)
 from margin.application.errors import Problem
-from margin.application.service import Service
+from margin.domain.planning import Scenario
 from margin.domain.statements import Basis, Convention, Inputs
 
 
@@ -61,7 +70,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 AND NOT pg_has_role(current_user,'margin_migrate','MEMBER')
                 AND NOT has_schema_privilege(current_user,'public','CREATE')
                 AND NOT rolcreaterole AND NOT rolcreatedb
-                AND row_security_active('public.businesses') FROM pg_roles WHERE rolname=current_user""")
+                AND row_security_active('public.businesses')
+                AND row_security_active('public.plans') AND row_security_active('public.plan_versions')
+                AND NOT has_any_column_privilege('public.plan_versions','UPDATE')
+                AND NOT has_column_privilege('public.plan_versions','created_tx','INSERT')
+                AND NOT has_column_privilege('public.plan_versions','created_at','INSERT')
+                AND NOT has_column_privilege('public.plans','current_id','INSERT')
+                AND NOT has_column_privilege('public.plans','version','INSERT')
+                AND NOT has_column_privilege('public.plans','business_id','UPDATE')
+                AND NOT has_column_privilege('public.plans','id','UPDATE')
+                AND NOT has_table_privilege('public.plans','DELETE,TRUNCATE,TRIGGER')
+                AND NOT has_table_privilege('public.plan_versions','DELETE,TRUNCATE,TRIGGER') FROM pg_roles WHERE rolname=current_user""")
             ):
                 raise RuntimeError("Restricted runtime role required")
         app.state.engine = engine
@@ -212,10 +231,11 @@ async def one_file(request: Request) -> None:
 
 def session(
     request: Request, token: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
-) -> Iterator[Service]:
+) -> Iterator[Decisions]:
     uid = verify("Bearer " + token.credentials if token else "")
     with request.app.state.engine.begin() as conn:
-        if request.method == "GET":
+        read = request.method == "GET" or request.url.path.endswith(("/previews", "/comparisons"))
+        if read:
             conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         db = Store(conn, uid, request.state.rid)
         if business := request.path_params.get("business_id"):
@@ -223,11 +243,11 @@ def session(
                 bid = UUID(str(business))
             except ValueError as exc:
                 raise Problem(404, "Resource unavailable.") from exc
-            db.authorize(bid, request.method != "GET")
-        yield Service(db)
+            db.authorize(bid, not read)
+        yield Decisions(db)
 
 
-Use = Annotated[Service, Depends(session, scope="function")]
+Use = Annotated[Decisions, Depends(session, scope="function")]
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 Tag = Annotated[str | None, Header(alias="If-Match")]
 
@@ -382,6 +402,55 @@ def report(id: UUID, service: Use) -> Report:
 @b.get("/overview")
 def overview(service: Use, revision: UUID | None = None, compare: UUID | None = None) -> Overview:
     return service.overview(revision, compare)
+
+
+@b.get("/baselines/{id}")
+def planning_source(id: UUID, service: Use) -> Source:
+    return service.source(id)
+
+
+@b.post("/previews")
+def preview(data: Scenario, service: Use) -> Preview:
+    return service.preview(data)
+
+
+@b.get("/plans")
+def plans(service: Use, offset: Annotated[int, Query(ge=0, le=1000000)] = 0) -> list[Summary]:
+    return service.summaries(None, offset)
+
+
+@b.get("/plans/{id}/versions")
+def history(
+    id: UUID, service: Use, offset: Annotated[int, Query(ge=0, le=1000000)] = 0
+) -> list[Summary]:
+    return service.summaries(id, offset)
+
+
+def tagged(response: Response, value: Version) -> Version:
+    response.headers["ETag"] = f'"{value.sequence}"'
+    return value
+
+
+@b.get("/plans/{id}")
+def decision(id: UUID, service: Use, response: Response, version: UUID | None = None) -> Version:
+    return tagged(response, service.version(id, version))
+
+
+@b.post("/plans")
+def new_plan(data: SavePlan, key: Key, service: Use, response: Response) -> Version:
+    return tagged(response, service.save(data, key))
+
+
+@b.post("/plans/{id}/versions")
+def revise_plan(
+    id: UUID, data: SavePlan, key: Key, service: Use, response: Response, tag: Tag = None
+) -> Version:
+    return tagged(response, service.save(data, key, id, tag))
+
+
+@b.post("/comparisons")
+def comparison(data: Selection, service: Use) -> list[Version]:
+    return service.compare_plans(data)
 
 
 api.include_router(b)

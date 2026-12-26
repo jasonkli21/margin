@@ -1,9 +1,10 @@
 import "@fontsource-variable/inter";
 import "./style.css";
 import { createRoot } from "react-dom/client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   NavLink,
   Routes,
   Route,
@@ -14,6 +15,7 @@ import {
 import { useQuery, QueryClientProvider } from "@tanstack/react-query";
 import {
   LayoutDashboard,
+  GitFork,
   Files,
   Settings2,
   LogOut,
@@ -35,13 +37,19 @@ import { Settings, Setup } from "./features/Settings";
 import { Statements } from "./features/Statements";
 import { Editor } from "./features/Editor";
 
+const Decisions = lazy(() =>
+  import("./features/decisions/Decisions").then(({ Decisions }) => ({
+    default: Decisions,
+  })),
+);
 function Shell() {
   const [user, setUser] = useState<string | null>();
   const [expired, setExpired] = useState(false);
   const [access, setAccess] = useState(false);
   const [failed, setFailed] = useState<unknown>();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const screen = pathname === "/decisions" ? pathname + search : pathname;
   const task = useTask();
   useEffect(() => {
     let unsubscribe: undefined | (() => void);
@@ -65,7 +73,7 @@ function Shell() {
   }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [screen]);
   const me = useQuery({
     queryKey: ["me", user],
     queryFn: () => request<Business | null>("/me"),
@@ -97,7 +105,10 @@ function Shell() {
                 ["/", "Overview", LayoutDashboard],
                 ["/statements", "Statements", Files],
                 ...(business
-                  ? [["/settings", "Settings", Settings2] as const]
+                  ? [
+                      ["/decisions", "Decisions", GitFork] as const,
+                      ["/settings", "Settings", Settings2] as const,
+                    ]
                   : []),
               ].map(([path, name, Icon]) => (
                 <NavLink
@@ -131,7 +142,13 @@ function Shell() {
                   className="plain"
                   title="Sign out"
                   aria-label="Sign out"
-                  onClick={() => void logout().then(() => navigate("/"))}
+                  onClick={() => {
+                    const event = new Event("before-sign-out", {
+                      cancelable: true,
+                    });
+                    if (window.dispatchEvent(event))
+                      void logout().then(() => navigate("/"));
+                  }}
                 >
                   <LogOut size={18} />
                 </button>
@@ -143,12 +160,20 @@ function Shell() {
       <main className="wrap">
         {!user ? (
           <Sample start={start} />
-        ) : me.error ? (
+        ) : me.error && !business ? (
           <Failure error={me.error} retry={me.refetch} />
         ) : !business ? (
           <Setup />
         ) : (
-          <Routes>
+          <Routes key={business.id}>
+            <Route
+              path="/decisions"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <Decisions b={business} />
+                </Suspense>
+              }
+            />
             <Route path="/" element={<Overview b={business} />} />
             <Route path="/statements" element={<Statements b={business} />} />
             <Route path="/statements/:id" element={<Editor b={business} />} />
@@ -196,8 +221,8 @@ function Shell() {
 }
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={cache}>
-    <BrowserRouter>
-      <Shell />
-    </BrowserRouter>
+    <RouterProvider
+      router={createBrowserRouter([{ path: "*", element: <Shell /> }])}
+    />
   </QueryClientProvider>,
 );

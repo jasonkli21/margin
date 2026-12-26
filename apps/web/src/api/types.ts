@@ -229,10 +229,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{business_id}/baselines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Planning Source */
+        get: operations["planning_source_api_v1_businesses__business_id__baselines__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{business_id}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_v1_businesses__business_id__previews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{business_id}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plans */
+        get: operations["plans_api_v1_businesses__business_id__plans_get"];
+        put?: never;
+        /** New Plan */
+        post: operations["new_plan_api_v1_businesses__business_id__plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{business_id}/plans/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_v1_businesses__business_id__plans__id__versions_get"];
+        put?: never;
+        /** Revise Plan */
+        post: operations["revise_plan_api_v1_businesses__business_id__plans__id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{business_id}/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Decision */
+        get: operations["decision_api_v1_businesses__business_id__plans__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{business_id}/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comparison */
+        post: operations["comparison_api_v1_businesses__business_id__comparisons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Allocation */
+        Allocation: {
+            /** Ref */
+            ref: string;
+            /**
+             * Driver
+             * @enum {string}
+             */
+            driver: "fixed" | "sales" | "volume" | "mixed_sales" | "mixed_volume" | "retain" | "remove";
+            /** Fixed Cents */
+            fixed_cents?: string | null;
+            /**
+             * Multiplier
+             * @default 1
+             */
+            multiplier?: string;
+            /**
+             * Change Cents
+             * @default 0
+             */
+            change_cents?: string;
+        };
+        /** Baseline */
+        Baseline: {
+            /**
+             * Revision
+             * Format: uuid
+             */
+            revision: string;
+            /** Sequence */
+            sequence: number;
+            /** Month */
+            month: string;
+            /**
+             * Location
+             * Format: uuid
+             */
+            location: string;
+            /** Zone */
+            zone: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "cash" | "accrual" | "unknown";
+            /** Imported */
+            imported: boolean;
+            /** Engine */
+            engine: string;
+            totals: components["schemas"]["Totals"];
+            /** Sales */
+            sales: components["schemas"]["Component"][];
+            /** Costs */
+            costs: components["schemas"]["Component"][];
+            /** Warnings */
+            warnings: string[];
+        };
         /** Body_upload_api_v1_businesses__business_id__drafts_import_post */
         Body_upload_api_v1_businesses__business_id__drafts_import_post: {
             /**
@@ -319,6 +480,27 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Component */
+        Component: {
+            /** Ref */
+            ref: string;
+            /** Label */
+            label: string;
+            /** Key */
+            key: string;
+            /** Category */
+            category: string;
+            /** Matchable */
+            matchable: boolean;
+            /** Adjustment */
+            adjustment: boolean;
+            /** Cents */
+            cents: string;
+            /** Suggestion */
+            suggestion: ("fixed" | "sales" | "volume" | "mixed_sales" | "mixed_volume" | "retain" | "remove") | null;
+            /** Reason */
+            reason: string;
+        };
         /** Create */
         Create: {
             /** Month */
@@ -374,6 +556,15 @@ export interface components {
             /** Reclassified */
             reclassified: boolean;
         };
+        /** EffectLine */
+        EffectLine: {
+            /** Ref */
+            ref: string;
+            /** Projected Cents */
+            projected_cents: string;
+            /** Impact Cents */
+            impact_cents: string;
+        };
         /** ErrorResponse */
         ErrorResponse: {
             /** Code */
@@ -387,6 +578,80 @@ export interface components {
             request_id: string;
             /** Details */
             details: string[];
+        };
+        /** FullMonth */
+        FullMonth: {
+            /**
+             * Baseline Revision Id
+             * Format: uuid
+             */
+            baseline_revision_id: string;
+            /** Open Days */
+            open_days?: number | null;
+            /** Average Check Cents */
+            average_check_cents?: string | null;
+            /** Capacity */
+            capacity?: number | null;
+            /** Staffing Threshold */
+            staffing_threshold?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "full";
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /**
+             * Price
+             * @default 1
+             */
+            price?: string;
+            /**
+             * Volume
+             * @default 1
+             */
+            volume?: string;
+            /**
+             * Added Fixed Cents
+             * @default 0
+             */
+            added_fixed_cents?: string;
+            /** Desired Profit Cents */
+            desired_profit_cents?: string | null;
+            /** Lines */
+            lines: components["schemas"]["Allocation"][];
+        };
+        /** Incremental */
+        Incremental: {
+            /**
+             * Baseline Revision Id
+             * Format: uuid
+             */
+            baseline_revision_id: string;
+            /** Open Days */
+            open_days?: number | null;
+            /** Average Check Cents */
+            average_check_cents?: string | null;
+            /** Capacity */
+            capacity?: number | null;
+            /** Staffing Threshold */
+            staffing_threshold?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "incremental";
+            /** New Sales Cents */
+            new_sales_cents: string;
+            /** Fixed Change Cents */
+            fixed_change_cents: string;
+            /** Contribution Rate */
+            contribution_rate: string;
+            /** Lost Contribution Cents */
+            lost_contribution_cents?: string | null;
         };
         /** Inputs */
         Inputs: {
@@ -537,6 +802,53 @@ export interface components {
             /** Profit */
             profit: string | null;
         };
+        /** Preview */
+        Preview: {
+            baseline: components["schemas"]["Baseline"];
+            /**
+             * Current Revision
+             * Format: uuid
+             */
+            current_revision: string;
+            /** Inputs */
+            inputs: components["schemas"]["FullMonth"] | components["schemas"]["Incremental"];
+            result: components["schemas"]["Projection"];
+            /** Engine Version */
+            engine_version: string;
+            /** Preview Hash */
+            preview_hash: string;
+        };
+        /** Projection */
+        Projection: {
+            /** Sales Cents */
+            sales_cents: string;
+            /** Costs Cents */
+            costs_cents: string;
+            /** Profit Cents */
+            profit_cents: string;
+            /** Profit Delta Cents */
+            profit_delta_cents: string;
+            /** Sales Delta Cents */
+            sales_delta_cents: string;
+            /** Costs Delta Cents */
+            costs_delta_cents: string;
+            /** Margin */
+            margin: string | null;
+            /** Points */
+            points: string | null;
+            /** Contribution Percent */
+            contribution_percent: string | null;
+            /** Fixed Cents */
+            fixed_cents: string;
+            /** Variable Cents */
+            variable_cents: string;
+            required: components["schemas"]["Target"];
+            target: components["schemas"]["Target"] | null;
+            /** Effects */
+            effects: components["schemas"]["EffectLine"][];
+            /** Warnings */
+            warnings: string[];
+        };
         /** Publish */
         Publish: {
             /** Base */
@@ -649,6 +961,26 @@ export interface components {
             /** Items */
             items: components["schemas"]["Rule"][];
         };
+        /** SavePlan */
+        SavePlan: {
+            /** Inputs */
+            inputs: components["schemas"]["FullMonth"] | components["schemas"]["Incremental"];
+            /** Name */
+            name: string;
+            /** Target Month */
+            target_month: string;
+            /** Preview Hash */
+            preview_hash: string;
+            /** Rebase From */
+            rebase_from?: string | null;
+            /** Upgrade From */
+            upgrade_from?: string | null;
+        };
+        /** Selection */
+        Selection: {
+            /** Versions */
+            versions: string[];
+        };
         /** Settings */
         Settings: {
             business: components["schemas"]["Business"];
@@ -666,6 +998,82 @@ export interface components {
             basis: "cash" | "accrual" | "unknown";
             /** Zone */
             zone: string;
+        };
+        /** Source */
+        Source: {
+            baseline: components["schemas"]["Baseline"];
+            /**
+             * Current Revision
+             * Format: uuid
+             */
+            current_revision: string;
+        };
+        /** Summary */
+        Summary: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sequence */
+            sequence: number;
+            /** Previous Id */
+            previous_id: string | null;
+            /** Name */
+            name: string;
+            /** Target Month */
+            target_month: string;
+            /**
+             * Baseline Id
+             * Format: uuid
+             */
+            baseline_id: string;
+            /**
+             * Current Revision
+             * Format: uuid
+             */
+            current_revision: string;
+            /** Month */
+            month: string;
+            /** Basis */
+            basis: string;
+            /** Imported */
+            imported: boolean;
+            /** Revision Number */
+            revision_number: number;
+            /** Mode */
+            mode: string;
+            /** Engine */
+            engine: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Latest */
+            latest: number;
+            /** Delta */
+            delta: string;
+            /** Retired */
+            retired: boolean;
+        };
+        /** Target */
+        Target: {
+            /** Sales Cents */
+            sales_cents?: string | null;
+            /** Daily Cents */
+            daily_cents?: string | null;
+            /** Checks Per Day */
+            checks_per_day?: string | null;
+            /** Whole Checks */
+            whole_checks?: string | null;
+            /** Reasons */
+            reasons: string[];
         };
         /** Totals */
         Totals: {
@@ -702,6 +1110,61 @@ export interface components {
              * @enum {string}
              */
             basis: "cash" | "accrual" | "unknown";
+        };
+        /** Version */
+        Version: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sequence */
+            sequence: number;
+            /** Previous Id */
+            previous_id: string | null;
+            /** Name */
+            name: string;
+            /** Target Month */
+            target_month: string;
+            /**
+             * Baseline Id
+             * Format: uuid
+             */
+            baseline_id: string;
+            /**
+             * Current Revision
+             * Format: uuid
+             */
+            current_revision: string;
+            /** Month */
+            month: string;
+            /** Basis */
+            basis: string;
+            /** Imported */
+            imported: boolean;
+            /** Revision Number */
+            revision_number: number;
+            /** Mode */
+            mode: string;
+            /** Engine */
+            engine: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Latest */
+            latest: number;
+            /** Delta */
+            delta: string;
+            /** Retired */
+            retired: boolean;
+            preview: components["schemas"]["Preview"];
         };
     };
     responses: never;
@@ -2216,6 +2679,789 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planning_source_api_v1_businesses__business_id__baselines__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_api_v1_businesses__business_id__previews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullMonth"] | components["schemas"]["Incremental"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plans_api_v1_businesses__business_id__plans_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    new_plan_api_v1_businesses__business_id__plans_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    history_api_v1_businesses__business_id__plans__id__versions_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revise_plan_api_v1_businesses__business_id__plans__id__versions_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match"?: string | null;
+            };
+            path: {
+                id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decision_api_v1_businesses__business_id__plans__id__get: {
+        parameters: {
+            query?: {
+                version?: string | null;
+            };
+            header?: never;
+            path: {
+                id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    comparison_api_v1_businesses__business_id__comparisons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Selection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"][];
                 };
             };
             /** @description Unauthorized */

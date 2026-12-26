@@ -1,8 +1,8 @@
 # Margin
 
-Margin turns one restaurant’s monthly USD income statements into a profit report, a comparison with another month and a revision history. Phase 1 supports manual actuals and flat CSV files. It does not forecast cash, provide tax advice or run a general ledger.
+Margin turns one restaurant’s monthly USD income statements into a profit report, a comparison with another month and a revision history. Use manual entry or a flat CSV, then model hiring, changes in price or volume, a lease and sales targets. Compare up to three saved versions and review corrections without changing past decisions. It does not forecast cash, provide tax advice or run a general ledger.
 
-**Use synthetic data only.** Review the [implementation and release gates](docs/phase-1-implementation.md) before connecting any live owner accounts.
+**Use synthetic data only.** Review the [Phase 2 delivery notes](docs/phase-2-implementation.md) and [pre-pilot gates](docs/phase-1-implementation.md#before-real-data) before connecting any live owner accounts.
 
 ## Run locally
 
@@ -34,6 +34,18 @@ Start the emulator before signing in. Local sign-in creates an anonymous emulato
 4. In **Statements**, download the [template](apps/web/public/template.csv). Choose **New statement → Import CSV**, February 2026, cash basis and positive expenses. The payroll line includes employer costs. Mark those included elsewhere, utilities and other expenses zero. Try a sales control of 9999.99 and a bottom line of 2000. The one-cent gap blocks publication. Correct sales to 10000, opt in to saving mappings, review the rows and publish.
 5. February profit is $2,000, down $5,800. Open the bridge and select Occupancy to inspect Rent. Select January, then **Correct statement → Start correction**. Change rent to 1400, review the $200 decrease and publish. Under **Statements → Revision history** reopen v1. It still shows $7,800.
 6. Add a rent suggestion in **Settings** with a start month of March. New eligible manual drafts require review. CSV imports never inject rules. To try mapping reuse, import the same template for another month with the category column removed. Confirm prior matches and supply both source controls.
+
+## Model a decision
+
+For an existing Phase 1 installation, apply `make migrate` and check `make migration-check` for head 004. Restart the API and web process. The public sample stays read-only. Use the private synthetic business above.
+
+1. In **Overview**, choose February 2026, the template month with $10,000 in sales and $2,000 in profit. Choose **Model a decision → Should I add a shift?** Name it Expected and use March as the target. No March statement is required.
+2. Enter 3000 loaded monthly cost, 4000 new monthly sales and 60 for the share kept after extra variable expenses. Enter 25 open days and 32 for the planned net check. A shift needs $5,000 in new sales, or $200 per day. That averages 6.25 checks. Aim for 7 whole checks. At $4,000 of sales, profit falls $600 to $1,400. Try 300 lost contribution and check that required sales rise to $5,500. Clear that field and **Save decision**.
+3. Choose **Edit or save alternative**, set sales to 3000, rename it Low and **Save as alternative**. Repeat for High with 7000 sales. Under **All decisions**, check all three and compare. The monthly profit changes are −$1,200, −$600 and +$1,200. **Save new version** keeps changes under the same decision instead.
+4. For a sales target choose February and **What sales do I need?** Leave price and volume at zero change. Confirm Ingredients follows volume and the $3,500 payroll and $1,500 rent stay fixed. With $5,000 fixed and 70% contribution, break-even is $7,142.86. A $2,000 profit goal requires $10,000. Change rent using its percentage or dollar field. For a mixed bill enter its fixed part before applying changes. The net check should already include planned price changes.
+5. To try a correction on editable manual lines, create a separate month with $10,000 sales and $8,000 rent. Confirm all other groups zero. Publish and save the same Expected shift against that month. Correct rent to $8,100 and publish. The saved result still reads $1,400 with a supersession warning. Choose **Review correction**, inspect both statements, confirm the preview and **Save new version**. The new result is $1,300. Open v1 to see the original again.
+
+Keep the original editor open after a network error. Retrying the same save without edits reuses its request key. For a stale version, open **Review latest** in a separate tab to check the saved record before reapplying edits. Unsaved inputs last only in this tab.
 
 ## Input conventions
 

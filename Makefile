@@ -40,3 +40,7 @@ e2e:
 	pnpm --filter web e2e
 smoke:
 	bash infra/smoke.sh
+
+.PHONY: migration-check
+migration-check:
+	.venv/bin/alembic current --check-heads

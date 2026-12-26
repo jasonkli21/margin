@@ -213,6 +213,11 @@ function Dashboard({
           </div>
         </div>
         <div className="actions filters">
+          {b && !superseded && (
+            <Link className="button" to={"/decisions?base=" + r.id}>
+              Model a decision <ArrowRight size={15} />
+            </Link>
+          )}
           <Select
             label="Report month"
             value={r.id}

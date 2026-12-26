@@ -26,7 +26,7 @@ jobs:
       - run: make bootstrap
       - run: make contracts && git diff --exit-code
       - run: make check
-      - run: make db && make migrate
+      - run: make db && make migrate && make migration-check
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - name: Verify against synthetic infrastructure
         run: |

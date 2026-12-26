@@ -835,3 +835,17 @@ fieldset.stack {
   padding-left: 17px;
   color: var(--muted);
 }
+
+@media (max-width: 680px) {
+  nav:has(a[href="/decisions"]) {
+    justify-content: space-between;
+    gap: 1px;
+  }
+  nav:has(a[href="/decisions"]) a {
+    font-size: 12px;
+    padding: 2px 0;
+  }
+  nav:has(a[href="/decisions"]) svg {
+    display: none;
+  }
+}

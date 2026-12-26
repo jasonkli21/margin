@@ -1,10 +1,10 @@
 # Working on Margin
 
-Read the current phase plan and all four companion specifications under `docs/` before changing product behavior. Start with `git status --short`. Preserve user changes and the five original specifications. Record new decisions in a separate implementation note. The current release boundary is P1–P4 and the actuals portions of P7. Never add empty navigation for future phases.
+Read the current phase plan and all four companion specifications under `docs/` before changing product behavior. Start with `git status --short`. Preserve user changes and the five original specifications. Record new decisions in a separate implementation note. The current release boundary is P1–P7, including decisions, targets and reviewed rebases. Phase 3 owns outcomes, exports and deletion. Never add empty navigation for future phases.
 
 ## Boundaries
 
-- Keep actuals arithmetic, normalization, coverage, controls and attribution in pure typed Python under `apps/api/src/margin/domain`. Never use binary floats for money. JSON amounts are signed integer cents encoded as strings. All percentages come from unrounded totals. A blank is unknown.
+- Keep planning and actuals arithmetic, normalization, coverage, controls and attribution in pure typed Python under `apps/api/src/margin/domain`. Never use binary floats for money. JSON amounts are signed integer cents encoded as strings. All percentages come from unrounded totals. A blank is unknown.
 - Application commands own business rules and the transaction. The gateway accepts parameterized SQL. Bind the business explicitly even with forced row security. Verify the Firebase identity before checkout, set subject and authorized scope transaction-locally and deny missing context. Never expose a role or subject setter as a client parameter.
 - Keep migration credentials out of the service. Use new forward-compatible Alembic revisions, composite tenant foreign keys, restrictive grants, forced read and write policies, and an isolated real-Postgres test for every new tenant table.
 - Keep publication shared across all sources. Lock, check the request receipt and original version, recompute, freeze lines and outputs, advance the pointer and audit in one transaction. Never update a revision or reinterpret a published amount. Version changes to financial semantics and preserve a reader for old snapshots.
