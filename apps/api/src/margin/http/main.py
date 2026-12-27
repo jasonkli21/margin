@@ -83,6 +83,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                   AND NOT has_any_column_privilege(oid,'UPDATE')
                   AND NOT has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER'))
                 AND NOT has_any_column_privilege('public.deletion_jobs','SELECT,INSERT')
+                AND NOT has_column_privilege('public.outcome_reviews','reviewed_at','INSERT')
+                AND NOT has_column_privilege('public.outcome_reviews','id','INSERT')
+                AND NOT has_column_privilege('public.pilot_events','occurred_at','INSERT')
+                AND NOT EXISTS (SELECT FROM pg_class WHERE oid IN
+                    ('public.revisions'::regclass,'public.statement_lines'::regclass,'public.audit_events'::regclass)
+                    AND (NOT relforcerowsecurity OR NOT row_security_active(oid)
+                        OR has_any_column_privilege(oid,'UPDATE')
+                        OR has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER')))
+                AND NOT EXISTS (SELECT FROM pg_roles worker WHERE worker.rolname='margin_maintenance'
+                    AND pg_has_role(current_user,worker.oid,'MEMBER'))
                 AND NOT has_function_privilege('claim_deletion()','EXECUTE')
                 AND NOT has_function_privilege('finish_deletion(uuid)','EXECUTE')
                 AND NOT has_function_privilege('retention(boolean)','EXECUTE')
@@ -509,8 +519,9 @@ def download(
     versions: Annotated[list[UUID] | None, Query(max_length=3)] = None,
     revision: UUID | None = None,
     review: UUID | None = None,
+    waiting: bool = False,
 ) -> Response:
-    raw, ref = service.export(scope, revision, versions, review)
+    raw, ref = service.export(scope, revision, versions, review, waiting)
     archive = scope == "account"
     filename = "margin-" + scope + (".zip" if archive else ".csv")
     return StreamingResponse(

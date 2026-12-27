@@ -30,6 +30,8 @@ export function ExportFile({
       const params = new URLSearchParams({ scope });
       for (const id of versions ?? []) params.append("versions", id);
       if (revision) params.set("revision", revision);
+      if (scope === "comparison" && !revision && !review)
+        params.set("waiting", "true");
       if (review) params.set("review", review);
       await request(prefix(b) + "/export?" + params, {
         download: "margin-" + scope + (scope === "account" ? ".zip" : ".csv"),

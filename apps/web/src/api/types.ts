@@ -1075,7 +1075,7 @@ export interface components {
         Outcome: {
             /**
              * Engine
-             * @default outcome-1.0.0
+             * @default outcome-1.0.1
              */
             engine?: string;
             actual: components["schemas"]["Actual"];
@@ -1420,6 +1420,11 @@ export interface components {
             difference: string;
             /** Impact */
             impact: string;
+            /**
+             * Allowance
+             * @default false
+             */
+            allowance?: boolean;
         };
         /** Version */
         Version: {
@@ -4288,6 +4293,7 @@ export interface operations {
                 versions?: string[] | null;
                 revision?: string | null;
                 review?: string | null;
+                waiting?: boolean;
             };
             header?: never;
             path: {

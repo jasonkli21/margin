@@ -87,3 +87,17 @@ def test_signed_effects_new_cost_rounding_and_identity():
     )
     old = run(rule, food, credit, legacy)
     assert old.effects == result.effects and not old.matched_costs
+
+    assert next(x for x in result.effects if x.allowance).impact == "100"
+    # Equal and opposite category errors must not become a plausible bridge.
+    amounts = base.totals.amounts | {"cogs": "2", "occupancy": "499"}
+    corrupt = base.model_copy(
+        update={"totals": base.totals.model_copy(update={"amounts": amounts})}
+    )
+    fallback = run(rule, food, credit, plan.model_copy(update={"baseline": corrupt}))
+    assert fallback.summary == result.summary
+    assert not fallback.effects and not fallback.matched_costs
+    assert any("Investigate" in w for w in fallback.warnings)
+    inconsistent = plan.result.model_copy(update={"costs_delta_cents": "0"})
+    blocked = run(rule, food, credit, plan.model_copy(update={"result": inconsistent}))
+    assert blocked.blocked and not blocked.summary

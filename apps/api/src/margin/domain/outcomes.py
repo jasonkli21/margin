@@ -39,10 +39,11 @@ class Variance(Model):
     reported: str
     difference: str
     impact: str
+    allowance: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class Outcome(Model):
-    engine: str = "outcome-1.0.0"
+    engine: str = "outcome-1.0.1"
     actual: Actual
     blocked: str | None = None
     summary: list[Variance] = Field(default_factory=list)
@@ -72,8 +73,20 @@ def bridge(plan: Expectation, actual: Actual, sales: Variance, gap: int) -> list
     lines = plan.result.effects
     if (
         len(components) != len(plan.baseline.costs)
+        or len(plan.inputs.lines) != len(components)
+        or {allocation.ref for allocation in plan.inputs.lines} != components.keys()
         or len(lines) != len(components)
         or {line.ref for line in lines} != components.keys()
+    ):
+        return []
+    # A legacy plan can reconcile in aggregate while omitting offsetting
+    # subtotals in different categories. Its summary is still usable.
+    original: Counter[str] = Counter()
+    for cost in components.values():
+        original[cost.category] += int(cost.cents)
+    if any(
+        plan.baseline.totals.amounts.get(k) != str(original[k]) or k not in actual.totals.amounts
+        for k in COSTS
     ):
         return []
     planned: Counter[str] = Counter()
@@ -95,7 +108,11 @@ def bridge(plan: Expectation, actual: Actual, sales: Variance, gap: int) -> list
     if extra:
         # No reported category is assigned to the fixed step. All actual costs
         # are already included above, so release the planned allowance once.
-        rows.append(variance("Unallocated planned fixed cost", extra, 0, True))
+        rows.append(
+            variance("Unallocated planned fixed cost", extra, 0, True).model_copy(
+                update={"allowance": True}
+            )
+        )
     if sum(int(row.impact) for row in rows) != gap:
         return []
     return sorted(rows, key=lambda row: -abs(int(row.impact)))
@@ -103,6 +120,7 @@ def bridge(plan: Expectation, actual: Actual, sales: Variance, gap: int) -> list
 
 def matches(plan: Expectation, costs: list[Component]) -> list[Variance]:
     # Only show a subset of the bridge. Never add these effects a second time.
+    original_keys = Counter(c.key for c in [*plan.baseline.sales, *plan.baseline.costs])
     reported = {c.key: c for c in costs if c.matchable}
     by_ref = {line.ref: int(line.projected_cents) for line in plan.result.effects}
     rows = []
@@ -111,6 +129,7 @@ def matches(plan: Expectation, costs: list[Component]) -> list[Variance]:
         if (
             new
             and old.matchable
+            and original_keys[old.key] == 1
             and old.key
             and old.origin in ("manual", "rule", "csv")
             and old.origin == new.origin
@@ -155,7 +174,17 @@ def compare(
     s, c, p = map(int, (result.sales_cents, result.costs_cents, result.profit_cents))
     rs, rc, rp = (int(amounts[k]) for k in ("net_sales", "costs", "profit"))
     baseline_profit = int(base.totals.amounts["profit"])
-    if s - c != p or rs - rc != rp or p - baseline_profit != int(result.profit_delta_cents):
+    baseline_sales = int(base.totals.amounts["net_sales"])
+    baseline_costs = int(base.totals.amounts["costs"])
+    if (
+        base.revision != plan.inputs.baseline_revision_id
+        or baseline_sales - baseline_costs != baseline_profit
+        or s - c != p
+        or rs - rc != rp
+        or p - baseline_profit != int(result.profit_delta_cents)
+        or s - baseline_sales != int(result.sales_delta_cents)
+        or c - baseline_costs != int(result.costs_delta_cents)
+    ):
         return Outcome(
             actual=actual,
             blocked="Inconsistent stored totals. Investigate before reviewing.",
@@ -166,10 +195,14 @@ def compare(
     effects: list[Variance] = []
     matched: list[Variance] = []
     full = isinstance(plan.inputs, FullMonth)
-    if full:
+    if isinstance(plan.inputs, FullMonth):
         sales = variance("Net sales", s, rs)
         summary.extend([sales, variance("Operating costs", c, rc, True)])
         effects = bridge(plan, actual, sales, gap)
+        if int(plan.inputs.added_fixed_cents):
+            warnings.append(
+                "The planned fixed allowance has no assigned category. Reported expenses are included in their own categories. The allowance is not evidence of savings."
+            )
         if effects and inputs is not None and normalized is not None:
             try:
                 source = baseline(

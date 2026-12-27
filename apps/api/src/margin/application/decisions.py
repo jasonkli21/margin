@@ -148,6 +148,10 @@ class Decisions(Service):
             SUMMARY
             + """, CASE
           WHEN actual.current_revision_id IS NULL THEN 'Awaiting statement'
+          WHEN reported.inputs->'data'->>'basis'='unknown'
+            OR reported.inputs->'data'->>'basis' IS DISTINCT FROM r.inputs->'data'->>'basis'
+            OR reported.inputs->>'zone' IS DISTINCT FROM r.inputs->>'zone'
+            OR reported.engine_version<>r.engine_version THEN 'Comparison unavailable'
           WHEN EXISTS(SELECT FROM outcome_reviews o WHERE o.business_id=:b AND o.version_id=v.id
             AND o.revision_id=actual.current_revision_id) THEN 'Reviewed'
           WHEN EXISTS(SELECT FROM outcome_reviews o WHERE o.business_id=:b AND o.version_id=v.id)
@@ -155,7 +159,8 @@ class Decisions(Service):
           """
             + JOINS
             + """LEFT JOIN periods actual ON actual.business_id=v.business_id
-            AND actual.location_id=p.location_id AND actual.month=v.target"""
+            AND actual.location_id=p.location_id AND actual.month=v.target
+            LEFT JOIN revisions reported ON reported.business_id=v.business_id AND reported.id=actual.current_revision_id"""
             + SCOPE
             + condition
             + f" ORDER BY {order} LIMIT 50 OFFSET :offset",

@@ -331,6 +331,11 @@ test("full month review explains adverse and favorable effects at zoom", async (
   await page.getByText("Publish statement").click();
   await page.getByText("Review Rent and volume").click();
   await expect(page.locator(".review-gap")).toContainText("+$100");
+  const table = page.getByRole("table", { name: "Operating results in USD" });
+  await expect(table.getByRole("columnheader")).toHaveCount(4);
+  await expect(
+    table.getByRole("rowheader", { name: "Operating profit" }),
+  ).toBeVisible();
   await expect(page.getByText("+$200 · Favorable")).toBeVisible();
   await expect(page.getByText("−$100 · Adverse")).toBeVisible();
   await widths(page, "full-outcome");

@@ -18,7 +18,7 @@ migrate:
 auth:
 	pnpm exec firebase emulators:start --project demo-margin --only auth
 api:
-	env -u MIGRATION_URL .venv/bin/uvicorn margin.http.main:app --port 8000 --no-access-log
+	env -u MIGRATION_URL -u MAINTENANCE_URL .venv/bin/uvicorn margin.http.main:app --port 8000 --no-access-log
 web:
 	pnpm --filter web dev
 contracts:

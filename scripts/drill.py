@@ -1,5 +1,7 @@
 """Synthetic-only restore rehearsal. Use two new, dedicated databases in a demo container."""
 
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +18,7 @@ from margin.http.main import app
 from recovery import capture, replay
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 from test_api import SETUP, create, headers
 from test_outcomes import fixture, target
 
@@ -103,11 +106,34 @@ def run(folder):
     docker("pg_restore", "--exit-on-error", "-U", "postgres", "-d", "phase3restore", raw=backup)
     for key in ("DATABASE_URL", "MIGRATION_URL"):
         os.environ[key] = os.environ[key].replace("/phase3fresh", "/phase3restore")
+    # Revoking CONNECT alone does not close existing client sessions.
+    with create_engine(
+        os.environ["MIGRATION_URL"], hide_parameters=True, poolclass=NullPool
+    ).connect() as other_session:
+        assert other_session.scalar(text("SELECT 1"))
+        with pytest.raises(ValueError, match="quarantined"):
+            replay(path, digest, fence)
     with pytest.raises(FileNotFoundError):
         replay(folder / "missing", digest, fence)
     with pytest.raises(ValueError):
         replay(path, digest, fence + timedelta(days=1))
-    assert replay(path, digest, fence) == replay(path, digest, fence) == 1
+
+    def altered(jobs):
+        changed = folder / "altered.json"
+        data = json.loads(path.read_bytes())
+        raw = json.dumps(data | {"jobs": jobs}).encode()
+        changed.write_bytes(raw)
+        return replay(changed, hashlib.sha256(raw).hexdigest(), fence)
+
+    jobs = json.loads(path.read_bytes())["jobs"]
+    with pytest.raises(TypeError, match="Invalid ledger"):
+        altered({})
+    with pytest.raises(ValueError, match="Duplicate"):
+        altered(jobs * 2)
+    assert replay(path, digest, fence) == 1
+    with pytest.raises(ValueError, match="Conflicting"):
+        altered([jobs[0] | {"receipt": str(uuid4())}])
+    assert replay(path, digest, fence) == 1
     restored = create_engine(os.environ["MIGRATION_URL"], hide_parameters=True)
     with restored.connect() as conn:
         for table in conn.execute(

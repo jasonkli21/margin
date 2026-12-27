@@ -158,6 +158,7 @@ def comparison(out: Sheet, v: Version, page: ReviewPage) -> None:
         p.baseline.zone,
         "Reconciled CSV" if v.imported else "Self-reported",
     )
+    out.row("Baseline operating profit cents", int(p.baseline.totals.amounts["profit"]))
     out.row("Target month", v.target_month)
     for k, value in p.inputs.model_dump(exclude={"lines"}).items():
         unit = (
@@ -165,6 +166,8 @@ def comparison(out: Sheet, v: Version, page: ReviewPage) -> None:
             if k.endswith("_cents")
             else "factor"
             if k in ("price", "volume", "contribution_rate")
+            else "days"
+            if k == "open_days"
             else "checks/day"
             if k in ("capacity", "staffing_threshold")
             else ""
@@ -243,6 +246,7 @@ def comparison(out: Sheet, v: Version, page: ReviewPage) -> None:
             entry.status if entry else "Unanswered",
             entry.reviewed_at if entry else None,
             entry.id if entry else None,
+            entry.engine if entry else None,
         )
         out.row(
             "Measure", "Expected cents", "Reported cents", "Difference cents", "Profit effect cents"
@@ -255,6 +259,8 @@ def comparison(out: Sheet, v: Version, page: ReviewPage) -> None:
                 int(item.difference),
                 int(item.impact),
             )
+        if result.baseline_change is not None:
+            out.row("Reported profit change from baseline cents", int(result.baseline_change))
         if result.effects:
             out.row(
                 "Bridge only",
@@ -267,8 +273,8 @@ def comparison(out: Sheet, v: Version, page: ReviewPage) -> None:
             out.row(
                 item.label,
                 int(item.planned),
-                int(item.reported),
-                int(item.difference),
+                None if item.allowance else int(item.reported),
+                None if item.allowance else int(item.difference),
                 int(item.impact),
             )
         if result.matched_costs:
@@ -356,14 +362,26 @@ class Reports(Outcomes):
         return stream.getvalue()
 
     def export(
-        self, scope: str, revision: UUID | None, versions: list[UUID] | None, review: UUID | None
+        self,
+        scope: str,
+        revision: UUID | None,
+        versions: list[UUID] | None,
+        review: UUID | None,
+        waiting: bool = False,
     ) -> tuple[bytes, UUID]:
+        if waiting and (scope != "comparison" or revision or review):
+            raise Problem(422, "Waiting applies only to comparisons without a target revision.")
         if scope == "statement" and revision and not versions and not review:
             raw = statement(self.report(revision))
         elif scope == "comparison" and versions and (not review or len(versions) == 1):
             sheet = Sheet()
             for v in self.compare_plans(Selection(versions=versions)):
-                comparison(sheet, v, self.outcome(v, revision, review, history_limit=True))
+                page = self.outcome(v, revision, review, history_limit=True)
+                if waiting and page.current:
+                    raise Problem(
+                        409, "A statement was published. Reload to inspect it before exporting."
+                    )
+                comparison(sheet, v, page)
             raw = sheet.content()
         elif scope == "account" and not any((versions, revision, review)):
             raw = self.archive()

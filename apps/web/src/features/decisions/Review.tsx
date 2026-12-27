@@ -39,25 +39,31 @@ function Figures({ o, full }: { o: Schema["Outcome"]; full: boolean }) {
       <small>
         Reported profit change from baseline · {money(o.baseline_change, true)}
       </small>
-      <div className="review-grid">
-        <b>USD</b>
-        <b>Expected</b>
-        <b>Reported</b>
-        <b>Difference</b>
+      <div
+        className="review-grid"
+        role="table"
+        aria-label="Operating results in USD"
+      >
+        <div className="review-head" role="row">
+          <b role="columnheader">USD</b>
+          <b role="columnheader">Expected</b>
+          <b role="columnheader">Reported</b>
+          <b role="columnheader">Difference</b>
+        </div>
         {o.summary?.map((x) => (
-          <div className="review-row" key={x.label}>
-            <span>{x.label}</span>
-            <span>{money(x.planned)}</span>
-            <span>{money(x.reported)}</span>
-            <b>{money(x.difference, true)}</b>
+          <div className="review-row" role="row" key={x.label}>
+            <span role="rowheader">{x.label}</span>
+            <span role="cell">{money(x.planned)}</span>
+            <span role="cell">{money(x.reported)}</span>
+            <b role="cell">{money(x.difference, true)}</b>
           </div>
         ))}
         {full && (
-          <div className="review-row">
-            <span>Margin</span>
-            <span>{rate(o.planned_margin)}</span>
-            <span>{rate(o.reported_margin)}</span>
-            <b>{rate(o.points, true)}</b>
+          <div className="review-row" role="row">
+            <span role="rowheader">Margin</span>
+            <span role="cell">{rate(o.planned_margin)}</span>
+            <span role="cell">{rate(o.reported_margin)}</span>
+            <b role="cell">{rate(o.points, true)}</b>
           </div>
         )}
       </div>
@@ -73,16 +79,23 @@ function Figures({ o, full }: { o: Schema["Outcome"]; full: boolean }) {
               <div>
                 {x.label}
                 <small>
-                  Expected {money(x.planned)} · Reported {money(x.reported)}
+                  Expected {money(x.planned)} ·{" "}
+                  {x.allowance ? (
+                    "Reported costs appear in their own categories"
+                  ) : (
+                    <>Reported {money(x.reported)}</>
+                  )}
                 </small>
               </div>
               <b>
                 {money(x.impact, true)} ·{" "}
-                {x.impact === "0"
-                  ? "Unchanged"
-                  : x.impact.startsWith("-")
-                    ? "Adverse"
-                    : "Favorable"}
+                {x.allowance
+                  ? "Allowance offset"
+                  : x.impact === "0"
+                    ? "Unchanged"
+                    : x.impact.startsWith("-")
+                      ? "Adverse"
+                      : "Favorable"}
               </b>
             </div>
           ))}
@@ -183,20 +196,25 @@ export function Review({ b, v }: { b: Business; v: Version }) {
         <h2>
           {!o
             ? "Awaiting statement"
-            : selected
-              ? "Saved review"
-              : reviewed
-                ? "Reviewed"
-                : page.history.length
-                  ? "Updated actuals"
-                  : "Ready to review"}
+            : o.blocked
+              ? "Comparison unavailable"
+              : selected
+                ? "Saved review"
+                : reviewed
+                  ? "Reviewed"
+                  : page.history.length
+                    ? "Updated actuals"
+                    : "Ready to review"}
         </h2>
         <ExportFile
           b={b}
           scope="comparison"
           versions={[v.id]}
           revision={a?.revision}
-          review={reviewed?.id}
+          review={
+            selected ||
+            (reviewed?.engine === o?.engine ? reviewed?.id : undefined)
+          }
         />
       </div>
       {v.latest > v.sequence && (
@@ -221,6 +239,7 @@ export function Review({ b, v }: { b: Business; v: Version }) {
               View current statement · v{page.current_sequence}
             </button>
           )}
+
           <Figures o={o} full={v.mode === "full"} />
           {!!o.matched_costs?.length && (
             <details>
@@ -250,7 +269,10 @@ export function Review({ b, v }: { b: Business; v: Version }) {
           {reviewed && (
             <div className="note" role="status">
               {reviewed.status} · Reviewed{" "}
-              {new Date(reviewed.reviewed_at).toLocaleString()}
+              {new Date(reviewed.reviewed_at).toLocaleString()} ·{" "}
+              {reviewed.engine}
+              {reviewed.engine !== o.engine &&
+                " · Open review history for the original calculation."}
             </div>
           )}
           {!selected && !o.blocked && (

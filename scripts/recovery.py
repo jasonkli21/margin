@@ -7,14 +7,17 @@ import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from margin.adapters.config import database_url
 from sqlalchemy import create_engine, text
+from sqlalchemy.pool import NullPool
 
 
 def capture(path: Path) -> str:
-    with create_engine(database_url("MIGRATION_URL"), hide_parameters=True).begin() as conn:
+    with create_engine(
+        database_url("MIGRATION_URL"), hide_parameters=True, poolclass=NullPool
+    ).begin() as conn:
         conn.execute(text("LOCK TABLE deletion_jobs IN SHARE MODE"))
         stamp = conn.scalar(text("SELECT clock_timestamp()"))
         rows = conn.execute(
@@ -41,15 +44,37 @@ def replay(path: Path, digest: str, fence: datetime) -> int:
         raise ValueError("Wrong checkpoint")
     evidence = json.loads(raw)
     when = datetime.fromisoformat(evidence["at"])
+    jobs = evidence["jobs"]
+    if not isinstance(jobs, list):
+        raise TypeError("Invalid ledger")
+    for field in ("business_id", "receipt", "fingerprint"):
+        if len({item[field] for item in jobs}) != len(jobs):
+            raise ValueError("Duplicate deletion evidence")
+    for job in jobs:
+        if (
+            not job["finished_at"]
+            or not datetime.fromisoformat(job["requested_at"])
+            <= datetime.fromisoformat(job["finished_at"])
+            <= when
+            or str(UUID(job["business_id"])) != job["business_id"]
+            or str(UUID(job["receipt"])) != job["receipt"]
+            or len(job["fingerprint"]) != 64
+            or bytes.fromhex(job["fingerprint"]).hex() != job["fingerprint"]
+        ):
+            raise ValueError("Invalid deletion evidence")
     if (
         not fence <= when <= datetime.now(UTC)
-        or any(not job["finished_at"] for job in evidence["jobs"])
         or evidence["source"] != os.environ["FIREBASE_PROJECT_ID"]
     ):
         raise ValueError("Stale or foreign checkpoint")
-    with create_engine(database_url("MIGRATION_URL"), hide_parameters=True).begin() as conn:
+    with create_engine(
+        database_url("MIGRATION_URL"), hide_parameters=True, poolclass=NullPool
+    ).begin() as conn:
         if conn.scalar(
-            text("SELECT has_database_privilege('margin_runtime',current_database(),'CONNECT')")
+            text("""SELECT EXISTS(SELECT FROM pg_roles WHERE rolname IN ('margin_runtime','margin_maintenance')
+                    AND has_database_privilege(oid,current_database(),'CONNECT'))
+                OR EXISTS(SELECT FROM pg_stat_activity WHERE datname=current_database()
+                    AND pid<>pg_backend_pid())""")
         ):
             raise ValueError("Restore must remain quarantined")
         conn.execute(text("LOCK TABLE deletion_jobs,memberships IN ACCESS EXCLUSIVE MODE"))
@@ -61,6 +86,12 @@ def replay(path: Path, digest: str, fence: datetime) -> int:
               VALUES(:business_id,:fingerprint,:receipt,:requested_at,:key) ON CONFLICT(business_id) DO NOTHING"""),
                 params,
             )
+            if not conn.scalar(
+                text("""SELECT EXISTS(SELECT FROM deletion_jobs WHERE business_id=:business_id
+                AND fingerprint=:fingerprint AND receipt=:receipt AND requested_at=:requested_at)"""),
+                params,
+            ):
+                raise ValueError("Conflicting deletion evidence")
             conn.execute(
                 text("""UPDATE memberships SET active=false WHERE business_id=:business_id
               AND encode(sha256(convert_to(subject,'UTF8')),'hex')=:fingerprint"""),

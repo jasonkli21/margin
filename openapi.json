@@ -3916,6 +3916,16 @@
               ],
               "title": "Review"
             }
+          },
+          {
+            "name": "waiting",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Waiting"
+            }
           }
         ],
         "responses": {
@@ -5989,7 +5999,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "outcome-1.0.0"
+            "default": "outcome-1.0.1"
           },
           "actual": {
             "$ref": "#/components/schemas/Actual"
@@ -7221,6 +7231,11 @@
           "impact": {
             "type": "string",
             "title": "Impact"
+          },
+          "allowance": {
+            "type": "boolean",
+            "title": "Allowance",
+            "default": false
           }
         },
         "additionalProperties": false,

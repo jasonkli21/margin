@@ -134,6 +134,8 @@ def test_fixture_history_exports(client, monkeypatch):  # noqa: F811
     download = c.get(pinned, headers=h)
     assert download.headers["cache-control"] == "no-store"
     rows = list(csv.reader(io.StringIO(download.text)))
+    assert ["Baseline operating profit cents", "200000"] in rows
+    assert ["Reported profit change from baseline cents", "26000"] in rows
     assert rows[1][0] == "'" + v["name"]
     assert ["Operating profit", "270000", "226000", "-44000", "-44000"] in rows
     draft = create(c, h, url, "2026-02", base=rid)
@@ -393,3 +395,45 @@ def test_csv_string_boundary():
         plain[2],
         "-123",
     ]
+
+
+def test_incompatible_target_and_waiting_export(client):  # noqa: F811
+    _, h, url, v = fixture(client)
+    download = url + "/export?scope=comparison&waiting=true&versions=" + v["id"]
+    assert "Awaiting statement" in client.get(download, headers=h).text
+    draft = create(client, h, url, "2026-02", inputs=DATA | {"basis": "accrual"})
+    rid = publish(client, draft, headers(h)).json()["id"]
+    assert client.get(download, headers=h).status_code == 409
+    assert (
+        client.get(url + "/plans", headers=h).json()[0]["outcome_status"]
+        == "Comparison unavailable"
+    )
+    answer = {"version_id": v["id"], "revision_id": rid, "status": "Unsure"}
+    assert client.post(url + "/reviews", json=answer, headers=headers(h)).status_code == 409
+    page = client.get(url + "/outcomes/" + v["id"], headers=h).json()
+    assert page["outcome"]["blocked"] and not page["history"]
+
+
+def test_retention_skips_locked_renewal(client):  # noqa: F811
+    _, h, url = owner(client)
+    path = create(client, h, url)
+    bid = UUID(url.split("/")[-1])
+    admin = create_engine(os.environ["MIGRATION_URL"], hide_parameters=True)
+    with admin.begin() as conn:
+        conn.execute(
+            text("UPDATE drafts SET updated_at=now()-interval '31 days' WHERE business_id=:b"),
+            {"b": bid},
+        )
+    with admin.begin() as writer:
+        writer.execute(text("SELECT FROM businesses WHERE business_id=:b FOR UPDATE"), {"b": bid})
+        with admin.begin() as worker:
+            worker.execute(text("SET LOCAL lock_timeout='2s'"))
+            worker.execute(text("SELECT * FROM retention(true)"))
+            assert (
+                worker.scalar(text("SELECT count(*) FROM drafts WHERE business_id=:b"), {"b": bid})
+                == 1
+            )
+            worker.rollback()
+    assert client.patch(path, headers=headers(h), json=DATA).status_code == 200
+    assert not client.get(url + "/periods", headers=h).json()[0]["draft_expiry"]
+    admin.dispose()

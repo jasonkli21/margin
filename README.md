@@ -2,7 +2,7 @@
 
 Margin turns one restaurant’s monthly USD income statements into a profit report, a comparison with another month and a revision history. Use manual entry or a flat CSV, then model hiring, changes in price or volume, a lease and sales targets. Compare up to three saved versions, review outcomes against published results, and keep original decisions and reviews through corrections. Download reports or take a full account archive from Settings. It does not forecast cash, provide tax advice or run a general ledger.
 
-**Use synthetic data only.** Start with [Phase 3 implementation and evidence](docs/phase-3-implementation.md), [operations](docs/phase-3-operations.md) and [pilot gates](docs/phase-3-pilot.md). Earlier evidence includes the [Phase 2 delivery notes](docs/phase-2-implementation.md), [independent review](docs/phase-2-independent-review.md), [fixes and verification](docs/phase-2-review-fixes.md) and [pre-pilot gates](docs/phase-1-implementation.md#before-real-data) before connecting any live owner accounts.
+**Use synthetic data only.** Start with [Phase 3 implementation and evidence](docs/phase-3-implementation.md), [operations](docs/phase-3-operations.md) and [pilot gates](docs/phase-3-pilot.md). See the [independent Phase 3 review](docs/phase-3-independent-review.md) and [fixes and verification](docs/phase-3-review-fixes.md). Earlier evidence includes the [Phase 2 delivery notes](docs/phase-2-implementation.md), [independent review](docs/phase-2-independent-review.md), [fixes and verification](docs/phase-2-review-fixes.md) and [pre-pilot gates](docs/phase-1-implementation.md#before-real-data) before connecting any live owner accounts.
 
 ## Run locally
 

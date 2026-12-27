@@ -24,7 +24,13 @@ def work(engine: Engine, apply: bool) -> bool:
         if not conn.scalar(
             text("""SELECT current_user='margin_maintenance' AND NOT rolsuper
           AND NOT rolbypassrls AND NOT pg_has_role(current_user,'margin_migrate','MEMBER')
-          AND NOT has_table_privilege('businesses','SELECT,DELETE')
+          AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication
+          AND NOT pg_has_role(current_user,'margin_runtime','MEMBER')
+          AND NOT has_schema_privilege('public','CREATE')
+          AND NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
+              AND (has_any_column_privilege(c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+                   OR has_table_privilege(c.oid,'DELETE,TRUNCATE,TRIGGER')))
           FROM pg_roles WHERE rolname=current_user""")
         ):
             raise RuntimeError("Restricted maintenance role required")

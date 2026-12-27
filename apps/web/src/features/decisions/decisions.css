@@ -209,10 +209,11 @@
   column-gap: 0.5rem;
   row-gap: 0.7rem;
 }
-.review-grid > :first-child,
+.review-head > :first-child,
 .review-row > :first-child {
   text-align: left;
 }
+.review-head,
 .review-row {
   display: contents;
 }
@@ -227,8 +228,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     font-size: 0.8rem;
   }
-  .review-grid > :first-child {
-    display: none;
+  .review-head > :first-child {
+    grid-column: 1/-1;
   }
   .review-row > :first-child {
     grid-column: 1/-1;
