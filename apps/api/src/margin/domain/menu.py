@@ -2,6 +2,8 @@
 
 from datetime import date
 from decimal import Decimal as D
+from fractions import Fraction
+from functools import lru_cache
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -68,7 +70,7 @@ class CostLine(Model):
 
 class Dish(Model):
     kind: Literal["dish"] = "dish"
-    engine: str = "recipe-1.0.0"
+    engine: str = "recipe-1.0.1"
     name: str
     price: str
     lines: list[CostLine]
@@ -88,7 +90,7 @@ class Impact(Model):
 
 class Repriced(Model):
     kind: Literal["prices"] = "prices"
-    engine: str = "price-1.0.0"
+    engine: str = "price-1.0.1"
     prices: list[Pack]
     impacts: list[Impact]
     payable: str | None = None
@@ -128,7 +130,7 @@ class MixLine(Model):
 
 class MixReport(Model):
     kind: Literal["sales"] = "sales"
-    engine: str = "mix-1.0.0"
+    engine: str = "mix-1.0.1"
     rows: list[MixLine]
     by_item: dict[str, str | None]
     covered: str
@@ -143,7 +145,22 @@ type Book = list[tuple[UUID, Pack]]
 type Recipes = list[tuple[UUID, Recipe]]
 
 
+def decimal_value(value: Fraction) -> D:
+    return D(value.numerator) / value.denominator
+
+
+def rounded(value: Fraction) -> str:
+    # A repeating decimal just below an exact half must still round away from zero.
+    whole, remainder = divmod(abs(value.numerator), value.denominator)
+    magnitude = whole + int(2 * remainder >= value.denominator)
+    return str(-magnitude if value < 0 else magnitude)
+
+
 def pack_rate(p: Pack) -> D:
+    return decimal_value(exact_rate(p))
+
+
+def exact_rate(p: Pack) -> Fraction:
     if (
         min(D(p.size), D(p.packs), D(p.usable_percent)) <= 0
         or D(p.usable_percent) > 100
@@ -152,7 +169,12 @@ def pack_rate(p: Pack) -> D:
         raise ValueError(
             "Enter positive pack quantities, 0–100% usable yield above zero and a nonnegative cost."
         )
-    return D(p.cost) * 100 / (D(p.packs) * D(p.size) * UNITS[p.unit][1] * D(p.usable_percent))
+    return Fraction(int(p.cost) * 100) / (
+        Fraction(D(p.packs))
+        * Fraction(D(p.size))
+        * Fraction(UNITS[p.unit][1])
+        * Fraction(D(p.usable_percent))
+    )
 
 
 def applicable[T: (Recipe, Pack)](
@@ -167,12 +189,14 @@ def applicable[T: (Recipe, Pack)](
     return result
 
 
-def cost(recipe: Recipe, prices: dict[str, tuple[UUID, Pack]]) -> tuple[Dish, D | None, D]:
-    portions = D(recipe.portions)
+def cost(
+    recipe: Recipe, prices: dict[str, tuple[UUID, Pack]]
+) -> tuple[Dish, Fraction | None, Fraction]:
+    portions = Fraction(D(recipe.portions))
     if portions <= 0 or min(int(recipe.price), int(recipe.packaging)) < 0:
         raise ValueError("Supply positive portions and nonnegative price and packaging.")
     lines = []
-    total = D(0)
+    total = Fraction()
     missing = False
     for use in recipe.ingredients:
         if D(use.amount) <= 0:
@@ -196,32 +220,34 @@ def cost(recipe: Recipe, prices: dict[str, tuple[UUID, Pack]]) -> tuple[Dish, D 
             if not use.conversion or D(use.conversion) <= 0:
                 raise ValueError("Supply a positive ingredient conversion for incompatible units.")
             factor = D(use.conversion)
-        rate = pack_rate(p) * factor
-        line = rate * D(use.amount)
+        rate = exact_rate(p) * Fraction(factor)
+        line = rate * Fraction(D(use.amount))
         lines.append(
             CostLine(
                 ingredient=use.ingredient,
                 source=ref,
                 pack=p,
-                unit_cents=str(rate),
-                batch_cents=str(line),
+                unit_cents=str(decimal_value(rate)),
+                batch_cents=str(decimal_value(line)),
             )
         )
         total += line
-    pack = D(recipe.packaging) / portions
+    pack = int(recipe.packaging) / portions
     food = None if missing else total / portions
-    price = D(recipe.price)
+    price = int(recipe.price)
     return (
         Dish(
             name=recipe.name,
             price=recipe.price,
             lines=lines,
-            food=None if food is None else cents(food),
-            packaging=cents(pack),
-            food_percent=str(food * 100 / price) if price > 0 and food is not None else None,
+            food=None if food is None else rounded(food),
+            packaging=rounded(pack),
+            food_percent=str(decimal_value(food * 100 / price))
+            if price > 0 and food is not None
+            else None,
             contribution=None
             if missing
-            else str(int(price) - int(cents(total / portions)) - int(cents(pack))),
+            else str(int(price) - int(rounded(total / portions)) - int(rounded(pack))),
         ),
         food,
         pack,
@@ -266,17 +292,32 @@ def reprice(
                 recipe=rid,
                 before=a,
                 after=b,
-                change=None if delta is None else cents(delta),
-                period_change=None if delta is None else cents(delta * D(portions)),
+                change=str(int(a.food) - int(b.food))
+                if a.food is not None and b.food is not None
+                else None,
+                period_change=None if delta is None else rounded(delta * Fraction(D(portions))),
             )
         )
     return Repriced(prices=prices, impacts=changes, payable=payable)
 
 
 def sales_mix(batch: Mix, book: Book, recipes: Recipes, actual: Closed | None) -> MixReport:
+    # A batch spans at most 31 distinct days. Reuse each effective book
+    # and serving rate without retaining any private data between calls.
+    @lru_cache(maxsize=31)
+    def daily(day: date) -> tuple[dict[str, tuple[UUID, Recipe]], dict[str, tuple[UUID, Pack]]]:
+        return applicable(recipes, day), applicable(book, day)
+
+    @lru_cache(maxsize=500)
+    def serving(day: date, key: str) -> tuple[list[UUID], Fraction | None, Fraction]:
+        dishes, prices = daily(day)
+        dish, f, p = cost(dishes[key][1], prices)
+        return [line.source for line in dish.lines if line.source], f, p
+
     rows = []
     mapped: dict[str, str | None] = {}
-    quantity = covered = food = pack = D(0)
+    quantity = covered = D(0)
+    food = pack = Fraction()
     contribution = 0
     complete = True
     ids = [s.source_id for s in batch.sales if s.source_id]
@@ -295,24 +336,25 @@ def sales_mix(batch: Mix, book: Book, recipes: Recipes, actual: Closed | None) -
             raise ValueError("Map each item ID consistently in the batch.")
         q = D(sale.quantity) - D(sale.returned)
         quantity += q
-        entry = applicable(recipes, sale.day).get((sale.recipe or "").casefold())
+        key = (sale.recipe or "").casefold()
+        entry = daily(sale.day)[0].get(key)
         net = sale.net
         sources: list[UUID] = []
         item_food = item_pack = effect = None
         if entry:
             _rid, recipe = entry
-            dish, f, p = cost(recipe, applicable(book, sale.day))
-            sources = [line.source for line in dish.lines if line.source]
+            sources, f, p = serving(sale.day, key)
             if net is None:
                 net = cents(
                     D(recipe.price) * D(sale.quantity) - D(sale.discounts) - D(sale.refunds)
                 )
             if f is not None:
                 # Cumulative rounding allocates residual cents deterministically in source order.
-                item_food = str(int(cents(food + f * q)) - int(cents(food)))
-                item_pack = str(int(cents(pack + p * q)) - int(cents(pack)))
-                food += f * q
-                pack += p * q
+                prior_food, prior_pack = food, pack
+                food += f * Fraction(q)
+                pack += p * Fraction(q)
+                item_food = str(int(rounded(food)) - int(rounded(prior_food)))
+                item_pack = str(int(rounded(pack)) - int(rounded(prior_pack)))
                 covered += q
                 effect = str(int(net) - int(item_food) - int(item_pack))
                 contribution += int(effect)
@@ -353,10 +395,10 @@ def sales_mix(batch: Mix, book: Book, recipes: Recipes, actual: Closed | None) -
         rows=rows,
         covered=str(covered),
         quantity=str(quantity),
-        food=cents(food),
+        food=rounded(food),
         contribution=str(contribution) if complete else None,
         recorded=recorded,
-        difference=str(int(recorded.lines["cogs"]) - int(cents(food))) if recorded else None,
+        difference=str(int(recorded.lines["cogs"]) - int(rounded(food))) if recorded else None,
     )
 
 

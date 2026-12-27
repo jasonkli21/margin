@@ -86,10 +86,20 @@ export function Editor({
       ? r.baseline
       : r?.kind === "tracking"
         ? r.revisions
-        : [];
+        : r?.kind === "sales" && r.recorded
+          ? [r.recorded]
+          : [];
   const stale = sources.some(
     (s) => !lib.published.some((x) => x.revision === s.revision),
   );
+  const newlyPublished =
+    r?.kind === "tracking" &&
+    lib.published.some(
+      (x) =>
+        r.missing.includes(x.month) &&
+        x.zone === review?.zone &&
+        x.basis === (r.basis ?? r.revisions[0]?.basis),
+    );
   const title = kind === "tracking" ? "comparison" : kind;
   const newer = lib.versions.some(
     (x) =>
@@ -119,7 +129,7 @@ export function Editor({
       done.current = true;
       await changed();
       if (queue.length) {
-        load(queue);
+        resetKey(crypto.randomUUID());
         inspect(undefined);
         show(undefined);
         edit(initial);
@@ -195,6 +205,11 @@ export function Editor({
               Menu records have changed. Check current contribution
             </Link>
           )}
+          {newlyPublished && (
+            <div className="note">
+              New actuals are available. Edit and preview to include them.
+            </div>
+          )}
           {stale && (
             <div className="note">
               A statement has been corrected. These saved numbers still use the
@@ -204,6 +219,13 @@ export function Editor({
           <div className="actions">
             <button
               onClick={() => {
+                if ((p.kind === "forecast" || p.kind === "budget") && stale) {
+                  set({
+                    ...p,
+                    provisional: false,
+                    edits: p.edits?.map((e) => ({ ...e, additional: false })),
+                  });
+                }
                 lock(false);
                 show(undefined);
                 done.current = false;
@@ -226,11 +248,13 @@ export function Editor({
                 Model alternative
               </Link>
             )}
-            {r?.kind === "prices" && r.payable && (
-              <Link className="button" to={url("cash")}>
-                Plan payment in Cash
-              </Link>
-            )}
+            {r?.kind === "prices" &&
+              r.payable &&
+              lib.versions.some((x) => x.id === v.id && x.current) && (
+                <Link className="button" to={url("cash")}>
+                  Plan payment in Cash
+                </Link>
+              )}
           </div>
         </div>
       )}
@@ -264,7 +288,11 @@ export function Editor({
           </label>
           {queue.map((x, i) => (
             <div className="spread" key={i}>
-              <span>{x.invoice?.number ?? x.mix?.name}</span>
+              <span>
+                {x.invoice
+                  ? x.invoice.supplier + " · " + x.invoice.number
+                  : x.mix?.name}
+              </span>
               <div className="actions">
                 <button
                   disabled={task.busy || !!evidence}
@@ -281,7 +309,10 @@ export function Editor({
                 >
                   Review file
                 </button>
-                <button onClick={() => load(queue.filter((y) => y !== x))}>
+                <button
+                  disabled={task.busy}
+                  onClick={() => load(queue.filter((y) => y !== x))}
+                >
                   Cancel file
                 </button>
               </div>
@@ -302,7 +333,11 @@ export function Editor({
         <summary>{locked ? "Saved assumptions" : "Inputs · " + title}</summary>
         <fieldset className="stack" disabled={locked || task.busy}>
           {p.kind === "forecast" || p.kind === "budget" ? (
-            <Monthly {...props} p={p} />
+            <Monthly
+              {...props}
+              p={p}
+              pinned={locked && r?.kind === "monthly" ? r.baseline : undefined}
+            />
           ) : p.kind === "tracking" ? (
             <Compare {...props} p={p} />
           ) : p.kind === "cash" ? (
@@ -397,7 +432,13 @@ export function Editor({
           ) : r.kind === "schedule" && review.inputs.kind === "cash" ? (
             <CashReport b={b} p={review.inputs} r={r} />
           ) : (
-            <FoodReport v={review} />
+            <FoodReport
+              v={review}
+              superseded={
+                locked &&
+                lib.versions.some((x) => x.id === review.id && !x.current)
+              }
+            />
           )}
           {!locked && (
             <div className="actions">

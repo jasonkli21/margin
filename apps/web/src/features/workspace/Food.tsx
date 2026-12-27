@@ -132,7 +132,7 @@ export function Recipe({ p, set }: FormProps<Schema["Recipe"]>) {
                 label="Ingredient"
                 list="ingredients"
                 value={item.ingredient}
-                on={(ingredient) => patch({ ingredient })}
+                on={(ingredient) => patch({ ingredient, conversion: null })}
               />
               <Field
                 label="Batch quantity"
@@ -144,7 +144,7 @@ export function Recipe({ p, set }: FormProps<Schema["Recipe"]>) {
                 label="Unit"
                 value={item.unit}
                 options={units}
-                on={(unit) => patch({ unit })}
+                on={(unit) => patch({ unit, conversion: null })}
               />
             </div>
             <details open={!!item.conversion}>
@@ -207,7 +207,7 @@ export function Mix({ p, set, lib }: FormProps<Schema["Mix"]>) {
             <Field
               label="Item ID"
               value={s.item}
-              on={(item) => patch({ item })}
+              on={(item) => patch({ item, recipe: null })}
             />
             <Pick
               label="Recipe for this ID"
@@ -271,7 +271,13 @@ export function Mix({ p, set, lib }: FormProps<Schema["Mix"]>) {
   );
 }
 
-export function FoodReport({ v }: { v: Version }) {
+export function FoodReport({
+  v,
+  superseded,
+}: {
+  v: Version;
+  superseded?: boolean;
+}) {
   const r = v.result;
   if (r.kind === "dish")
     return (
@@ -317,7 +323,11 @@ export function FoodReport({ v }: { v: Version }) {
         {v.inputs.kind === "invoice" && (
           <strong>
             Reconciled {money(v.inputs.total)} ·{" "}
-            {r.payable ? "Available in Cash" : "No linked obligation"}
+            {superseded
+              ? "Earlier invoice · check the latest version for payment status"
+              : r.payable
+                ? "Available in Cash"
+                : "No linked obligation"}
           </strong>
         )}
         {r.prices.map((x) => (
@@ -351,6 +361,11 @@ export function FoodReport({ v }: { v: Version }) {
           {r.covered} of {r.quantity} net portions costed
         </h2>
         <p>
+          {r.contribution === null && (
+            <strong>
+              Incomplete coverage · check unmapped items and missing costs.{" "}
+            </strong>
+          )}
           Covered ingredients {money(r.food)} · Contribution{" "}
           {money(r.contribution)} before overhead
         </p>

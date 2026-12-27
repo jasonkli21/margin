@@ -6571,7 +6571,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "recipe-1.0.0"
+            "default": "recipe-1.0.1"
           },
           "name": {
             "type": "string",
@@ -7076,6 +7076,18 @@
       },
       "Findings": {
         "properties": {
+          "stale_cash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Cash"
+          },
           "items": {
             "additionalProperties": {
               "$ref": "#/components/schemas/Insight"
@@ -7277,7 +7289,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "forecast-1.0.0"
+            "default": "forecast-1.0.1"
           },
           "baseline": {
             "items": {
@@ -7617,7 +7629,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "insights-1.0.0"
+            "default": "insights-1.0.1"
           },
           "code": {
             "type": "string",
@@ -7699,7 +7711,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "insights-1.0.0"
+            "default": "insights-1.0.1"
           },
           "item": {
             "$ref": "#/components/schemas/Insight"
@@ -8413,7 +8425,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "mix-1.0.0"
+            "default": "mix-1.0.1"
           },
           "rows": {
             "items": {
@@ -9526,7 +9538,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "price-1.0.0"
+            "default": "price-1.0.1"
           },
           "prices": {
             "items": {
@@ -10026,7 +10038,7 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "cash-1.0.0"
+            "default": "cash-1.0.1"
           },
           "flows": {
             "items": {
@@ -10374,7 +10386,17 @@
           "engine": {
             "type": "string",
             "title": "Engine",
-            "default": "tracking-1.0.0"
+            "default": "tracking-1.0.1"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Accounting"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revisions": {
             "items": {

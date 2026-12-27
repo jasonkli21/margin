@@ -66,6 +66,7 @@ def test_history(client):  # noqa: F811
     april = month(4, 10600, 8900)
     data = {"kind": "tracking", "name": "Review", "plans": [a["id"], budget["id"]]}
     comparison = save(c, h, b, data)
+    assert comparison["result"]["basis"] == "cash"
     first = comparison["result"]["monthly"]["Actual vs budget"][0]
     assert (
         first["gap"] == "-50000"
@@ -89,6 +90,7 @@ def test_history(client):  # noqa: F811
     assert "'=Synthetic" in csv.text
     archive = ZipFile(io.BytesIO(c.get(b + "/export?scope=account", headers=h).content))
     rows = json.loads(archive.read("workspace_versions.json"))
+    assert [row["id"] for row in rows[:3]] == [a["id"], budget["id"], comparison["id"]]
     assert len(rows) == 5 and all("author" not in row for row in rows)
 
 
@@ -299,3 +301,111 @@ def test_reserve_priority_and_racing_saves(client):  # noqa: F811
     alerts = checked(c.get(b + "/insights", headers=h))["items"]
     assert next(iter(alerts.values()))["code"] == "reserve"
     assert len(checked(c.get(b + "/workspace", headers=h))["versions"]) == 1
+
+
+def test_largest_gap_date_and_corrected_bill(client):  # noqa: F811
+    from datetime import date, timedelta
+
+    c = client
+    _, h, b = owner(c)
+    start = checked(c.get(b + "/workspace", headers=h))["today"]
+    due = (date.fromisoformat(start) + timedelta(days=3)).isoformat()
+    invoice = {
+        "kind": "invoice",
+        "supplier": "A",
+        "number": "1",
+        "issued": start,
+        "due": due,
+        "status": "unpaid",
+        "obligation": True,
+        "tax": "0",
+        "freight": "0",
+        "fees": "0",
+        "credits": "0",
+        "total": "501",
+        "portions": "1",
+        "items": [
+            {
+                "description": "Goods",
+                "quantity": "1",
+                "unit": "each",
+                "size": "1",
+                "unit_price": "501",
+            }
+        ],
+    }
+    bill = save(c, h, b, invoice)
+    event = {"label": "A", "day": due, "flow": "payment", "amount": "501", "invoice": bill["id"]}
+    plan = save(c, h, b, CASH | {"start": start, "opening": "199999", "events": [event]})
+
+    def alerts():
+        return list(checked(c.get(b + "/insights", headers=h))["items"].values())
+
+    assert alerts()[0]["period"] == due and alerts()[0]["impact"] == "502"
+    save(c, h, b, invoice | {"status": "paid", "obligation": False})
+    assert checked(c.get(b + "/insights", headers=h))["stale_cash"] == plan["id"]
+    assert not any(item["code"] == "reserve" for item in alerts())
+    assert checked(c.get(b + "/workspace/" + plan["id"], headers=h)) == plan
+
+
+def test_future_statement_excluded_from_planning(client):  # noqa: F811
+    c = client
+    _, h, b = owner(c)
+    checked(publish(c, create(c, h, b, "9998-01"), headers(h)))
+    assert not checked(c.get(b + "/workspace", headers=h))["published"]
+    assert (
+        c.post(
+            b + "/workspace/previews",
+            headers=h,
+            json=PLAN | {"as_of": "9998-01", "provisional": True},
+        ).status_code
+        == 422
+    )
+
+
+def test_workspace_rejects_complete_foreign_writes_and_parent(client):  # noqa: F811
+    uid, _h, url = owner(client)
+    foreign_uid, other, foreign = owner(client)
+    own_id = UUID(url.split("/")[-1])
+    foreign_id = UUID(foreign.split("/")[-1])
+    predecessor = save(client, other, foreign, CASH)
+    # Both businesses and authors exist. Check the precise denial, since an
+    # incomplete insert could fail solely on a required column.
+    sql = """INSERT INTO workspace_versions
+        (business_id,author,id,title,source_key,kind,sequence,previous_id,
+         zone,preview_hash,fingerprint,inputs,result)
+        VALUES (:tenant,:author,:id,'Base',:source,'cash',:seq,:parent,
+        :zone,:hash,:fingerprint,cast(:inputs as jsonb),cast(:result as jsonb))"""
+    with app.state.engine.connect() as conn:
+        with conn.begin():
+            db = Store(conn, foreign_uid, uuid4())
+            db.authorize(foreign_id)
+            source = db.one("SELECT source_key FROM workspace_versions WHERE business_id=:b")[
+                "source_key"
+            ]
+        for tenant, author, parent, code in [
+            (foreign_id, foreign_uid, None, "42501"),
+            (own_id, foreign_uid, None, "42501"),
+            (own_id, uid, predecessor["id"], "23503"),
+        ]:
+            with pytest.raises(DBAPIError) as failure, conn.begin():
+                db = Store(conn, uid, uuid4())
+                db.authorize(own_id)
+                assert not db.rows(
+                    "SELECT id FROM workspace_versions WHERE business_id=:target", target=foreign_id
+                )
+                db.run(
+                    sql,
+                    tenant=tenant,
+                    author=author,
+                    id=uuid4(),
+                    source=source,
+                    seq=2 if parent else 1,
+                    parent=parent,
+                    zone=predecessor["zone"],
+                    hash=predecessor["preview_hash"],
+                    fingerprint=predecessor["fingerprint"],
+                    inputs=json.dumps(predecessor["inputs"]),
+                    result=json.dumps(predecessor["result"]),
+                )
+            assert failure.value.orig.sqlstate == code

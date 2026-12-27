@@ -87,6 +87,9 @@ def test_square_returns_and_changed_order():
     a = run(order)
     assert [r.net for r in a.record.sales] == ["1900", "-950"]
     assert a.record.sales[1].returned == "1"
+    duplicate = {**order, "id": "C", "line_items": [item, item]}
+    with pytest.raises(Problem, match="duplicate"):
+        run(duplicate)
     changed = deepcopy(order)
     changed["line_items"][0]["gross_sales_money"] = usd(2500)
     with pytest.raises(Problem):
@@ -106,3 +109,10 @@ def test_incomplete_pages_fail_closed():
         with pytest.raises(Problem):
             list(pages(fetch, "square"))
     assert len(calls) == 3
+
+
+def test_invalid_payloads_have_safe_failures():
+    with pytest.raises(Problem, match="Incomplete provider data"):
+        quickbooks({}, lambda *_: (200, {}))
+    with pytest.raises(Problem, match="Incomplete provider data"):
+        square(lambda *_: (200, {"orders": [{}]}), "demo", "2026-03", "UTC")

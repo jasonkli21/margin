@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { periods, type Schema } from "../../api/client";
-import { money, percent } from "../../ui";
+import { Failure, money, percent } from "../../ui";
 import { Field, Pick, choices, groups, type FormProps } from "./fields";
 export function Compare({
   p,
@@ -48,6 +48,7 @@ export function Compare({
       </small>
       <details>
         <summary>Choose earlier statements</summary>
+        <Failure error={q.error} />
         {q.data
           ?.filter((r) => r.history.length > 1)
           .map((r) => (
@@ -82,6 +83,10 @@ export function Tracking({ r }: { r: Schema["Tracking"] }) {
   return (
     <>
       <h2>Operating profit vs plan</h2>
+      <small>
+        Reporting basis ·{" "}
+        {r.basis ?? r.revisions[0]?.basis ?? "See original plans"}
+      </small>
       {Object.entries(r.uncovered).map(
         ([k, months]) =>
           months.length > 0 && (

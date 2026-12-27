@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from threading import BoundedSemaphore
 from typing import Literal
 
 from margin.application.errors import Problem
@@ -15,6 +16,7 @@ from margin.domain.statements import Model
 
 from .csv_import import MAX_BYTES, parse_amount
 
+PDF_SLOT = BoundedSemaphore(1)
 HEADER = "supplier,number,issued,due,tax,freight,fees,credits,total,description,quantity,size,unit,unit_price"
 POS = "item,day,quantity,returned,refunds,discounts,net"
 
@@ -37,6 +39,14 @@ def records(raw: bytes, header: str, limit: int) -> list[dict[str, str]]:
             or text.count(",") > 30000
         ):
             raise ValueError
+        # strict=True alone accepts stray quotes in unquoted fields.
+        field = re.compile(r'(?:"(?:[^"]|"")*+"|[^",\r\n]*+)(,|\r?\n|$)')
+        offset = 0
+        while offset < len(text):
+            match = field.match(text, offset)
+            if not match or match.end() - offset > 324:
+                raise ValueError
+            offset = match.end()
         reader = csv.reader(io.StringIO(text, newline=""), strict=True)
         names = next(reader, [])
         if sorted(names) != sorted(header.split(",")):
@@ -56,6 +66,8 @@ def records(raw: bytes, header: str, limit: int) -> list[dict[str, str]]:
 
 
 def pdf(raw: bytes) -> list[dict[str, str]]:
+    if not PDF_SLOT.acquire(blocking=False):
+        raise Problem(429, "Another PDF is being reviewed. Retry shortly.")
     try:
         result = subprocess.run(
             [sys.executable, "-I", "-B", str(Path(__file__).with_name("pdf_text.py"))],
@@ -71,6 +83,8 @@ def pdf(raw: bytes) -> list[dict[str, str]]:
         raise Problem(
             422, "Could not safely read this PDF. Use up to five text pages or enter manually."
         ) from exc
+    finally:
+        PDF_SLOT.release()
     fields = {}
     items = []
     aliases = {
@@ -94,6 +108,8 @@ def pdf(raw: bytes) -> list[dict[str, str]]:
                     )
                 )
             )
+        elif parts[0].lower() in ("item", "product"):
+            raise Problem(422, "Incomplete PDF item. Check the document or enter manually.")
         elif match := re.fullmatch(r"([A-Za-z]+)\s*[:=]\s*(.+)", line):
             field = match[1].lower()
             key = aliases.get(field, field)
@@ -111,6 +127,10 @@ def pdf(raw: bytes) -> list[dict[str, str]]:
     return [fields | item for item in items]
 
 
+def iso_day(value: str) -> bool:
+    return re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value) is not None
+
+
 def extract(raw: bytes, kind: Literal["invoice", "mix"], filename: str) -> Extraction:
     if not raw or len(raw) > MAX_BYTES:
         raise Problem(413, "Choose a nonempty file up to 2 MiB.")
@@ -124,6 +144,8 @@ def extract(raw: bytes, kind: Literal["invoice", "mix"], filename: str) -> Extra
     try:
         if kind == "mix":
             rows = records(raw, POS, 500)
+            if any(not iso_day(row["day"]) for row in rows):
+                raise ValueError
             sales = [
                 Sale.model_validate(
                     row
@@ -143,6 +165,8 @@ def extract(raw: bytes, kind: Literal["invoice", "mix"], filename: str) -> Extra
             )
         rows = pdf(raw) if is_pdf else records(raw, HEADER, 100)
         metadata = {k: rows[0].get(k, "") for k in HEADER.split(",")[:9]}
+        if not iso_day(metadata["issued"]) or (metadata["due"] and not iso_day(metadata["due"])):
+            raise ValueError
         if any(r.get(k, "") != v for r in rows for k, v in metadata.items()):
             raise ValueError
         items = [

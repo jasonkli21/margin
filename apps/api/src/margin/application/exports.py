@@ -18,7 +18,7 @@ from .outcomes import Outcomes, ReviewPage
 
 LIMIT = 24 * 1024 * 1024
 FILES = {
-    "workspace_versions": "Forecast, budget, cash, tracking, menu, intake and dismissed evidence history",
+    "workspace_versions": "Forecast, budget, cash, tracking, menu, intake and dismissed evidence in save order",
     "businesses": "Settings and reporting defaults",
     "locations": "Restaurant location",
     "accounts": "Account keys",
@@ -325,6 +325,8 @@ class Reports(Outcomes):
                     if table == "businesses"
                     else "id,version"
                     if table == "recurring_rules"
+                    else "ordinal"
+                    if table == "workspace_versions"
                     else "id"
                 )
                 with z.open(filename, "w") as f:

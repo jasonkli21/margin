@@ -86,6 +86,7 @@ test("forecast to immutable budget, close month and export", async ({
   const download = p.waitForEvent("download");
   await button(p, "Download workspace CSV").click();
   expect((await download).suggestedFilename()).toBe("margin-workspace.csv");
+  await expect(p.getByText("Reporting basis · cash")).toBeVisible();
   const original = p.url();
   await link(p, "Overview").click();
   await button(p, "Correct statement").click();
@@ -204,6 +205,7 @@ test("supplier invoice changes a recipe and cash alternative", async ({
     .selectOption("Soup");
   await save(p, "mix");
   await expect(p.getByText("99 of 119 net portions costed")).toBeVisible();
+  await expect(p.getByText(/Incomplete coverage/)).toBeVisible();
   await button(p, "Sign out").click();
   await expect(p.getByText("Sample data")).toBeVisible();
 });

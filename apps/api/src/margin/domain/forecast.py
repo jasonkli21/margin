@@ -97,7 +97,7 @@ class MonthlyPlan(Model):
 
 class Horizon(Model):
     kind: Literal["monthly"] = "monthly"
-    engine: str = "forecast-1.0.0"
+    engine: str = "forecast-1.0.1"
     baseline: list[Closed]
     retrospective: bool
     months: list[MonthResult]
@@ -137,6 +137,8 @@ def forecast(p: MonthlyPlan, history: dict[str, Closed], copy: Horizon | None = 
             )
     else:
         for n in range(12 if p.method == "prior" else 3):
+            if n and baseline[0].month == "1000-01":
+                break
             row = history.get(shift(p.as_of, -n))
             if not row:
                 break
@@ -168,14 +170,18 @@ def forecast(p: MonthlyPlan, history: dict[str, Closed], copy: Horizon | None = 
                 sample = [baseline[i]]
             lines: dict[str, str] = {}
             for g in GROUPS:
+                divisor = 1
                 if g in p.fixed:
                     amount = Decimal(p.fixed[g])
                 elif g in p.ratios:
                     amount = Decimal(lines["sales"]) * Decimal(p.ratios[g]) / 100
                 else:
-                    amount = sum((Decimal(r.lines[g]) for r in sample), Decimal(0)) / len(sample)
+                    amount = sum((Decimal(r.lines[g]) for r in sample), Decimal(0))
+                    divisor = len(sample)
                 if g == "sales":
                     amount *= (1 + growth) ** (i + 1)
+                # Compound the sum before dividing to preserve exact half-cent ties.
+                amount /= divisor
                 for e in p.edits:
                     if e.group == g and (e.month == m or e.month < m and e.mode == "recurring"):
                         if e.mode == "override":
@@ -222,7 +228,8 @@ def variance(expected: MonthResult, observed: MonthResult) -> MonthlyVariance:
 
 class Tracking(Model):
     kind: Literal["tracking"] = "tracking"
-    engine: str = "tracking-1.0.0"
+    engine: str = "tracking-1.0.1"
+    basis: Accounting | None = None
     revisions: list[Closed]
     missing: list[str]
     uncovered: dict[str, list[str]]
@@ -230,7 +237,9 @@ class Tracking(Model):
     ytd: dict[str, list[MonthlyVariance]]
 
 
-def track(plans: dict[str, Horizon], history: dict[str, Closed]) -> Tracking:
+def track(
+    plans: dict[str, Horizon], history: dict[str, Closed], basis: Accounting | None = None
+) -> Tracking:
     months = sorted({r.month for plan in plans.values() for r in plan.months})
     matched = [history[m] for m in months if m in history]
     monthly: dict[str, list[MonthlyVariance]] = {}
@@ -257,6 +266,7 @@ def track(plans: dict[str, Horizon], history: dict[str, Closed]) -> Tracking:
                     variance(total([left[m] for m in common]), total([right[m] for m in common]))
                 ]
     return Tracking(
+        basis=basis,
         uncovered={name: [m for m in months if m not in rows] for name, rows in sources.items()},
         revisions=matched,
         missing=[m for m in months if m not in history],

@@ -5,16 +5,22 @@ import { type Schema } from "../../api/client";
 import { money, percent, shift } from "../../ui";
 import { groups, Check, Field, Pick, Rows, type FormProps } from "./fields";
 
-export function Monthly({ p, set, lib, b }: FormProps<Schema["MonthlyPlan"]>) {
+export function Monthly({
+  p,
+  set,
+  lib,
+  b,
+  pinned,
+}: FormProps<Schema["MonthlyPlan"]> & { pinned?: Schema["Closed"][] }) {
   const [through, copy] = useState("");
   const changes = p.edits ?? [];
   const valid = /^[1-9]\d{3}-\d{2}$/.test(p.as_of);
   const months = Array.from({ length: 12 }, (_, i) =>
     valid ? shift(p.as_of, i + 1) : "",
   );
-  const available = lib.published.filter(
-    (r) => r.basis === p.basis && r.zone === b.zone,
-  );
+  const available =
+    pinned ??
+    lib.published.filter((r) => r.basis === p.basis && r.zone === b.zone);
   const history = Array.from({ length: 12 }, (_, i) =>
     available.find((r) => valid && r.month === shift(p.as_of, -i)),
   );
@@ -42,13 +48,27 @@ export function Monthly({ p, set, lib, b }: FormProps<Schema["MonthlyPlan"]>) {
           label="As of month"
           type="month"
           value={p.as_of}
-          on={(as_of) => set({ ...p, as_of, provisional: false })}
+          on={(as_of) =>
+            set({
+              ...p,
+              as_of,
+              provisional: false,
+              edits: changes.map((e) => ({ ...e, additional: false })),
+            })
+          }
         />
         <Pick
           label="Reporting basis"
           value={p.basis}
           options={{ cash: "Cash", accrual: "Accrual" }}
-          on={(basis) => set({ ...p, basis, provisional: false })}
+          on={(basis) =>
+            set({
+              ...p,
+              basis,
+              provisional: false,
+              edits: changes.map((e) => ({ ...e, additional: false })),
+            })
+          }
         />
         <Pick
           label="Starting point"
@@ -58,6 +78,7 @@ export function Monthly({ p, set, lib, b }: FormProps<Schema["MonthlyPlan"]>) {
             set({
               ...p,
               method,
+              edits: changes.map((e) => ({ ...e, additional: false })),
               source: null,
               fixed: {},
               ratios: {},
@@ -214,7 +235,7 @@ export function Monthly({ p, set, lib, b }: FormProps<Schema["MonthlyPlan"]>) {
                 label="Line"
                 value={e.group}
                 options={groups}
-                on={(group) => patch({ group })}
+                on={(group) => patch({ group, additional: false })}
               />
               <Pick
                 label="Month"
@@ -222,7 +243,7 @@ export function Monthly({ p, set, lib, b }: FormProps<Schema["MonthlyPlan"]>) {
                 options={Object.fromEntries(
                   [...new Set([e.month, ...months])].map((m) => [m, m]),
                 )}
-                on={(month) => patch({ month })}
+                on={(month) => patch({ month, additional: false })}
               />
               <Pick
                 label="Action"
@@ -238,7 +259,7 @@ export function Monthly({ p, set, lib, b }: FormProps<Schema["MonthlyPlan"]>) {
                 label="Amount"
                 type="money"
                 value={e.amount}
-                on={(amount) => patch({ amount })}
+                on={(amount) => patch({ amount, additional: false })}
               />
             </div>
             {e.mode === "recurring" && (

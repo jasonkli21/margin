@@ -249,3 +249,89 @@ def test_units_missing_yield_ties_and_fractional_mix():
 def test_bounded_intake(raw, name):
     with pytest.raises(Problem):
         extract(raw, "invoice", name)
+
+
+def test_half_cent_survives_repeating_rates():
+    from decimal import localcontext
+
+    from margin.domain.menu import reprice
+
+    with localcontext() as ctx:
+        ctx.prec = 80
+        price = Pack(
+            ingredient="A",
+            product="A",
+            supplier="S",
+            effective=date(2026, 1, 1),
+            packs="1",
+            size="26",
+            unit="each",
+            cost="1",
+            usable_percent="100",
+        )
+        recipe = Recipe.model_validate(
+            {
+                "kind": "recipe",
+                "name": "Dish",
+                "effective": price.effective,
+                "price": "500",
+                "portions": "1",
+                "ingredients": [{"ingredient": "A", "amount": "13", "unit": "each"}],
+            }
+        )
+        book = [(uuid4(), price)]
+        recipes = [(uuid4(), recipe)]
+        assert cost(recipe, applicable(book, price.effective))[0].food == "1"
+        sale = {"day": price.effective, "item": "A", "recipe": "Dish", "quantity": "1"}
+        batch = Mix.model_validate(
+            {"kind": "mix", "month": "2026-01", "name": "Sales", "sales": [sale] * 3}
+        )
+        report = sales_mix(batch, book, recipes, None)
+        assert [r.food for r in report.rows] == ["1", "0", "1"]
+        assert report.food == "2" and report.contribution == "1498"
+        impact = reprice(
+            [price.model_copy(update={"cost": "2"})], book, recipes, price.effective, "3", uuid4()
+        ).impacts[0]
+        assert impact.change == "0" and impact.period_change == "-2"
+
+
+def test_earliest_calendar_month_has_no_prior_share():
+    assert signals(closed("1000-01"), {}, None) == []
+
+
+def test_reject_malformed_pos_quoting_and_numeric_dates():
+    from margin.adapters.intake import POS
+
+    for row in ['A"X,2026-01-01,1,0,0,0,10', "A,2026-01-01,1,0,0,0,10\nB,0,1,0,0,0,10"]:
+        with pytest.raises(Problem):
+            extract((POS + "\n" + row).encode(), "mix", "items.csv")
+
+
+def test_compound_before_dividing_mean_at_half_cent():
+    plan = MonthlyPlan(
+        kind="forecast", name="Growth", as_of="2026-03", basis="cash", monthly_growth="65"
+    )
+    history = {m: closed(m, s) for m, s in [("2026-01", "3"), ("2026-02", "3"), ("2026-03", "4")]}
+    assert forecast(plan, history).months[0].lines["sales"] == "6"
+
+
+def test_paid_occurrence_cannot_hide_unpaid_repeats():
+    e = {
+        "label": "Rent",
+        "amount": "100",
+        "day": "2024-01-01",
+        "flow": "payment",
+        "frequency": "monthly",
+    }
+    with pytest.raises(ValueError, match="one-time"):
+        schedule(cash(events=[e | {"status": "paid"}]), {})
+    remaining = schedule(cash(events=[e | {"exceptions": [{"scheduled": "2024-01-01"}]}]), {})
+    assert remaining.days[-1].closing == "499800"
+
+
+def test_pdf_concurrency_is_bounded():
+    from margin.adapters.intake import PDF_SLOT
+
+    with PDF_SLOT, pytest.raises(Problem) as error:
+        extract(b"%PDF-1.7", "invoice", "a.pdf")
+    assert error.value.status == 429

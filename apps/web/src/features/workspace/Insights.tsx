@@ -24,7 +24,16 @@ export function Insights({ b }: { b: Business }) {
         </div>
       </div>
       <Failure error={q.error ?? task.error} />
-      {!items.length && q.data && (
+      {q.data?.stale_cash && (
+        <Link
+          className="sourceLink"
+          to={"/forecast?tab=cash&id=" + q.data.stale_cash}
+        >
+          A bill changed. Review the cash schedule before relying on its reserve
+          estimate.
+        </Link>
+      )}
+      {!items.length && q.data && !q.data.stale_cash && (
         <small>
           {q.data.enough
             ? "No material exceptions found"

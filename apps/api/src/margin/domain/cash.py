@@ -76,7 +76,7 @@ class Week(Balance):
 
 class Schedule(Model):
     kind: Literal["schedule"] = "schedule"
-    engine: str = "cash-1.0.0"
+    engine: str = "cash-1.0.1"
     flows: list[Flow]
     days: list[Balance]
     weeks: list[Week]
@@ -184,6 +184,10 @@ def schedule(p: Cash, forecasts: dict[UUID, Horizon]) -> Schedule:
                 "Replace an existing estimated deposit once with an identified settlement."
             )
         if e.status == "paid":
+            if e.frequency != "once":
+                raise ValueError(
+                    "Mark only one-time events as already paid. Skip individual paid dates on recurring schedules."
+                )
             continue
         dates = occurrences(e, p.start, end)
         if not dates:

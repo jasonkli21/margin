@@ -84,7 +84,10 @@ export function Cash({ p, set, b, lib }: FormProps<Schema["Cash"]>) {
           status: "confirmed",
           frequency: "once",
         }}
-        on={(events) => set({ ...p, events })}
+        on={(events) => {
+          chooseEstimate("");
+          set({ ...p, events });
+        }}
       >
         {(e, patch) => (
           <>
@@ -108,7 +111,7 @@ export function Cash({ p, set, b, lib }: FormProps<Schema["Cash"]>) {
                     label="Direction"
                     value={e.flow}
                     options={{ payment: "Payment", receipt: "Receipt" }}
-                    on={(flow) => patch({ flow })}
+                    on={(flow) => patch({ flow, replaces: null })}
                   />
                   <Field
                     label="Amount"
@@ -135,7 +138,9 @@ export function Cash({ p, set, b, lib }: FormProps<Schema["Cash"]>) {
                       biweekly: "Every two weeks",
                       monthly: "Monthly",
                     }}
-                    on={(frequency) => patch({ frequency })}
+                    on={(frequency) =>
+                      patch({ frequency, until: null, replaces: null })
+                    }
                   />
                   {e.frequency !== "once" && (
                     <Field
@@ -145,7 +150,7 @@ export function Cash({ p, set, b, lib }: FormProps<Schema["Cash"]>) {
                       on={(v) => patch({ until: v || null })}
                     />
                   )}
-                  {e.flow === "receipt" && (
+                  {e.flow === "receipt" && e.frequency === "once" && (
                     <Field
                       label="Replaces deposit on (optional)"
                       type="date"
@@ -192,7 +197,10 @@ export function Cash({ p, set, b, lib }: FormProps<Schema["Cash"]>) {
             label="Invoice"
             value={bill}
             options={choices({ ...lib, versions: invoices }, "invoice")}
-            on={select}
+            on={(id) => {
+              select(id);
+              chooseEstimate("");
+            }}
           />
           <Failure error={q.error} />
           {v &&

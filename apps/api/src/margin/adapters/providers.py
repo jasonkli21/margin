@@ -3,6 +3,7 @@
 from calendar import monthrange
 from collections.abc import Callable, Iterator
 from datetime import date, datetime
+from functools import wraps
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
@@ -70,6 +71,18 @@ def pages(fetch: Fetch, provider: Literal["quickbooks", "square"]) -> Iterator[D
     raise Problem(422, "Provider page limit or repeated cursor.")
 
 
+def checked_payload[**P](parse: Callable[P, Delivery]) -> Callable[P, Delivery]:
+    @wraps(parse)
+    def checked(*args: P.args, **kwargs: P.kwargs) -> Delivery:
+        try:
+            return parse(*args, **kwargs)
+        except (KeyError, ValueError, TypeError, AttributeError, OverflowError) as exc:
+            raise Problem(422, "Incomplete provider data. Check the source and retry.") from exc
+
+    return checked
+
+
+@checked_payload
 def quickbooks(report: Document, accounts: Fetch) -> Delivery:
     header = report["Header"]
     start = date.fromisoformat(header["StartPeriod"])
@@ -135,8 +148,10 @@ def amount(field: Document) -> int:
     return n
 
 
+@checked_payload
 def square(fetch: Fetch, location: str, month: str, zone: str) -> Delivery:
     orders: dict[str, Document] = {}
+    source_ids: set[str] = set()
     for page in pages(fetch, "square"):
         for order in page.get("orders", []):
             oid = order["id"]
@@ -147,6 +162,8 @@ def square(fetch: Fetch, location: str, month: str, zone: str) -> Delivery:
                 and not order.get("returns")
             ):
                 raise Problem(422, "Review location, status and unallocated returns.")
+            if len(orders) >= 500 and oid not in orders:
+                raise Problem(413, "Choose a smaller batch.")
             if orders.setdefault(oid, order) != order:
                 raise Problem(409, "An order changed during pagination. Restart review.")
     sales = []
@@ -166,6 +183,10 @@ def square(fetch: Fetch, location: str, month: str, zone: str) -> Delivery:
         for returned, line in lines:
             gross = amount(line["gross_return_money" if returned else "gross_sales_money"])
             discount = amount(line["total_discount_money"])
+            source_id = oid + "/" + line["uid"]
+            if discount > gross or source_id in source_ids:
+                raise Problem(422, "Review item discounts and duplicate order lines.")
+            source_ids.add(source_id)
             net = gross - discount
             sales.append(
                 Sale(
@@ -176,7 +197,7 @@ def square(fetch: Fetch, location: str, month: str, zone: str) -> Delivery:
                     refunds=str(net if returned else 0),
                     discounts=str(0 if returned else discount),
                     net=str(-net if returned else net),
-                    source_id=oid + "/" + line["uid"],
+                    source_id=source_id,
                 )
             )
             if len(sales) > 500:

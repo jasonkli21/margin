@@ -1009,7 +1009,7 @@ export interface components {
             kind: "dish";
             /**
              * Engine
-             * @default recipe-1.0.0
+             * @default recipe-1.0.1
              */
             engine?: string;
             /** Name */
@@ -1190,6 +1190,8 @@ export interface components {
         };
         /** Findings */
         Findings: {
+            /** Stale Cash */
+            stale_cash?: string | null;
             /** Items */
             items: {
                 [key: string]: components["schemas"]["Insight"];
@@ -1269,7 +1271,7 @@ export interface components {
             kind: "monthly";
             /**
              * Engine
-             * @default forecast-1.0.0
+             * @default forecast-1.0.1
              */
             engine?: string;
             /** Baseline */
@@ -1386,7 +1388,7 @@ export interface components {
         Insight: {
             /**
              * Engine
-             * @default insights-1.0.0
+             * @default insights-1.0.1
              */
             engine?: string;
             /** Code */
@@ -1417,7 +1419,7 @@ export interface components {
             kind: "observation";
             /**
              * Engine
-             * @default insights-1.0.0
+             * @default insights-1.0.1
              */
             engine?: string;
             item: components["schemas"]["Insight"];
@@ -1686,7 +1688,7 @@ export interface components {
             kind: "sales";
             /**
              * Engine
-             * @default mix-1.0.0
+             * @default mix-1.0.1
              */
             engine?: string;
             /** Rows */
@@ -2025,7 +2027,7 @@ export interface components {
             kind: "prices";
             /**
              * Engine
-             * @default price-1.0.0
+             * @default price-1.0.1
              */
             engine?: string;
             /** Prices */
@@ -2163,7 +2165,7 @@ export interface components {
             kind: "schedule";
             /**
              * Engine
-             * @default cash-1.0.0
+             * @default cash-1.0.1
              */
             engine?: string;
             /** Flows */
@@ -2279,9 +2281,10 @@ export interface components {
             kind: "tracking";
             /**
              * Engine
-             * @default tracking-1.0.0
+             * @default tracking-1.0.1
              */
             engine?: string;
+            basis?: components["schemas"]["Accounting"] | null;
             /** Revisions */
             revisions: components["schemas"]["Closed"][];
             /** Missing */

@@ -13,7 +13,7 @@ SHARE_POINTS = 2
 
 
 class Insight(Model):
-    engine: str = "insights-1.0.0"
+    engine: str = "insights-1.0.1"
     code: str
     period: str
     observation: str
@@ -77,12 +77,17 @@ def signals(
                     sources=[now.revision] + [r.revision for r in recent],
                 )
             )
-        elif g in ("labor", "cogs") and (past := history.get(shift(now.month, -1))):
+        elif (
+            now.month > "1000-01"
+            and g in ("labor", "cogs")
+            and (past := history.get(shift(now.month, -1)))
+        ):
             s, t = int(now.lines["sales"]), int(past.lines["sales"])
             if min(s, t) > 0:
-                excess = D(amount) - D(past.lines[g]) * s / t
-                points = excess * 100 / s
-                if points >= SHARE_POINTS:
+                numerator = amount * t - int(past.lines[g]) * s
+                if numerator * 100 >= SHARE_POINTS * s * t:
+                    excess = D(numerator) / t
+                    points = D(numerator * 100) / (s * t)
                     items.append(
                         Insight(
                             code="share." + g,

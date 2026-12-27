@@ -67,7 +67,7 @@ type Result = Annotated[
 
 class InsightResult(Model):
     kind: Literal["observation"] = "observation"
-    engine: str = "insights-1.0.0"
+    engine: str = "insights-1.0.1"
     item: Insight
 
 
@@ -107,6 +107,7 @@ class ConfirmWork(Model):
 
 
 class Findings(Model):
+    stale_cash: UUID | None = None
     items: dict[str, Insight]
     enough: bool
 
@@ -137,7 +138,9 @@ class Workspace(Service):
             r.inputs->'data'->>'basis' basis,r.inputs->>'zone' zone,r.engine_version engine,
             r.totals->'totals'->'amounts' amounts
             FROM periods p JOIN revisions r ON p.business_id=r.business_id AND r.period_id=p.id
-            WHERE p.business_id=:b AND (p.current_revision_id=r.id OR r.id=ANY(:pins))
+            JOIN businesses b ON b.business_id=p.business_id
+            WHERE p.business_id=:b AND p.month <= (now() AT TIME ZONE b.zone)::date
+            AND (p.current_revision_id=r.id OR r.id=ANY(:pins))
             ORDER BY p.month DESC,r.sequence DESC LIMIT 1201""",
             pins=pins or [],
         )
@@ -249,7 +252,7 @@ class Workspace(Service):
                     for r in history
                     if r.basis in bases and r.zone == zone and r.engine == ENGINE
                 }
-                result = track(plans, valid)
+                result = track(plans, valid, next(iter(bases)))
                 if not set(p.pins) <= {r.revision for r in result.revisions}:
                     raise ValueError("Select compatible revisions inside the comparison period.")
                 return result
@@ -286,42 +289,48 @@ class Workspace(Service):
             return sales_mix(p, *self.catalog(), reported)
         if isinstance(p, Cash):
             ids = {e.invoice for e in p.events if e.invoice}
-            sources = self.sources(
-                ids
-                | {d.forecast for d in p.deposits}
-                | ({p.alternative_to} if p.alternative_to else set())
-            )
-            if any(v.zone != zone for v in sources.values()):
-                raise ValueError("Use cash sources in the same local time zone.")
-            if p.alternative_to:
-                base = sources[p.alternative_to].inputs
-                if (
-                    not isinstance(base, Cash)
-                    or base.start != p.start
-                    or base.name.casefold() == p.name.casefold()
-                ):
-                    raise ValueError(
-                        "Name the alternative separately and keep the original start date."
-                    )
+            # A cash schedule can link 100 invoices. Fetch only the obligation,
+            # never hundreds of MiB of unrelated recipe impact snapshots.
             if ids:
-                superseded = self.db.rows(
-                    "SELECT 1 FROM workspace_versions WHERE business_id=:b AND previous_id=ANY(:ids) LIMIT 1",
+                bills = self.db.rows(
+                    """SELECT v.id,v.zone,v.result->>'payable' payable,
+                    EXISTS (SELECT FROM workspace_versions n WHERE n.business_id=:b
+                        AND n.previous_id=v.id) replaced
+                    FROM workspace_versions v WHERE v.business_id=:b
+                    AND v.kind='invoice' AND v.id=ANY(:ids)""",
                     ids=list(ids),
                 )
-                if superseded:
+                if len(bills) != len(ids):
+                    raise Problem(404, "Source unavailable.")
+                if any(row["replaced"] for row in bills):
                     raise Problem(409, "A bill has been replaced. Select its reviewed version.")
-            for e in p.events:
-                if e.invoice:
-                    bill = sources[e.invoice].result
-                    if not isinstance(bill, Repriced) or bill.payable != e.amount:
-                        raise ValueError("Check the outstanding amount against the approved bill.")
+                bill_amounts = {row["id"]: row["payable"] for row in bills if row["zone"] == zone}
+                if any(e.invoice and bill_amounts.get(e.invoice) != e.amount for e in p.events):
+                    raise ValueError(
+                        "Check the reporting zone and outstanding amount against the approved bill."
+                    )
+            if p.alternative_to:
+                base = self.db.one(
+                    """SELECT title,zone,inputs->>'start' AS start FROM workspace_versions
+                    WHERE business_id=:b AND kind='cash' AND id=:id""",
+                    id=p.alternative_to,
+                )
+                if (
+                    base["zone"] != zone
+                    or base["start"] != p.start.isoformat()
+                    or base["title"].casefold() == p.name.casefold()
+                ):
+                    raise ValueError(
+                        "Name the alternative separately and keep the original start date and zone."
+                    )
+            refs = {d.forecast for d in p.deposits}
             horizons = {
                 k: v.result
-                for k, v in sources.items()
-                if isinstance(v.result, Horizon) and v.inputs.kind == "forecast"
+                for k, v in self.sources(refs).items()
+                if isinstance(v.result, Horizon) and v.inputs.kind == "forecast" and v.zone == zone
             }
-            if any(d.forecast not in horizons for d in p.deposits):
-                raise ValueError("Select a sales forecast.")
+            if refs != horizons.keys():
+                raise ValueError("Select a sales forecast in the same local time zone.")
             return schedule(p, horizons)
         book, recipes = self.catalog()
         if isinstance(p, Recipe):
@@ -428,7 +437,10 @@ class Workspace(Service):
         }
         items = []
         rows = self.db.rows(
-            """SELECT id,result->>'gap' gap,result->>'below' AS breach
+            """SELECT id,result->>'gap' gap,result->>'gap_day' AS breach,
+            EXISTS (SELECT FROM jsonb_array_elements(v.inputs->'events') event
+                JOIN workspace_versions n ON n.business_id=:b AND n.previous_id=(event->>'invoice')::uuid
+                WHERE event->>'invoice' IS NOT NULL) AS stale
             FROM workspace_versions v WHERE business_id=:b AND kind='cash' AND zone=:zone
             AND inputs->>'start'>=:cutoff AND inputs->>'alternative_to' IS NULL
             AND NOT EXISTS (SELECT FROM workspace_versions n WHERE n.business_id=:b AND n.previous_id=v.id)
@@ -436,7 +448,12 @@ class Workspace(Service):
             zone=business.zone,
             cutoff=date.fromordinal(today.toordinal() - 90).isoformat(),
         )
-        if rows and (risk := liquidity(rows[0]["id"], rows[0]["gap"], rows[0]["breach"])):
+        stale_cash = rows[0]["id"] if rows and rows[0]["stale"] else None
+        if (
+            rows
+            and not stale_cash
+            and (risk := liquidity(rows[0]["id"], rows[0]["gap"], rows[0]["breach"]))
+        ):
             items.append(risk)
         if latest:
             from margin.domain.forecast import MonthResult
@@ -459,7 +476,11 @@ class Workspace(Service):
             )
             items.extend(signals(latest, history, budget))
         changes = self.db.rows(
-            """WITH impacts AS (
+            """WITH active_recipes AS (
+              SELECT DISTINCT ON(source_key) id FROM workspace_versions
+              WHERE business_id=:b AND kind='recipe' AND inputs->>'effective'<=:today
+              ORDER BY source_key,inputs->>'effective' DESC,ordinal DESC
+            ), impacts AS (
             SELECT v.id,v.kind,v.ordinal,v.inputs->>'portions' portions,
               coalesce(v.inputs->>'issued',v.inputs->>'effective') AS effective,
               i->>'recipe' recipe,i->'after'->>'name' dish,i->>'period_change' delta
@@ -467,7 +488,7 @@ class Workspace(Service):
             WHERE v.business_id=:b AND v.kind IN ('invoice','ingredient') AND v.zone=:zone
               AND (v.kind='ingredient' OR NOT EXISTS
                 (SELECT FROM workspace_versions n WHERE n.business_id=:b AND n.previous_id=v.id)))
-            SELECT DISTINCT ON(recipe) * FROM impacts WHERE effective<=:today
+            SELECT DISTINCT ON(recipe) * FROM impacts WHERE effective<=:today AND recipe::uuid IN (SELECT id FROM active_recipes)
             ORDER BY recipe,effective DESC,ordinal DESC""",
             zone=business.zone,
             today=today.isoformat(),
@@ -485,9 +506,11 @@ class Workspace(Service):
                 items.append(observation)
         items.sort(key=priority)
         visible = {digest(i.model_dump(mode="json")): i for i in items}
+        limit = 2 if stale_cash else 3
         return Findings(
-            items=dict([(k, v) for k, v in visible.items() if k not in hidden][:3]),
+            items=dict([(k, v) for k, v in visible.items() if k not in hidden][:limit]),
             enough=len(history) >= 5,
+            stale_cash=stale_cash,
         )
 
 
