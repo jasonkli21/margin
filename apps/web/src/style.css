@@ -849,3 +849,30 @@ fieldset.stack {
     display: none;
   }
 }
+.insights {
+  margin-top: 20px;
+}
+@media (min-width: 781px) and (max-width: 1140px) {
+  nav:has(a[href="/menu"]) {
+    gap: 12px;
+    margin-left: 20px;
+  }
+  .shop {
+    display: none;
+  }
+  nav:has(a[href="/menu"]) svg {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  nav:has(a[href="/menu"]) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    row-gap: 3px;
+  }
+  nav:has(a[href="/menu"]) a {
+    min-height: 35px;
+    justify-content: center;
+  }
+}

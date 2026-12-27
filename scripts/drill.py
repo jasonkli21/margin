@@ -21,6 +21,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 from test_api import SETUP, create, headers
 from test_outcomes import fixture, target
+from test_workspace import CASH, save
 
 
 def docker(*args, raw=None):
@@ -38,6 +39,9 @@ def seed(c):
     answer = {"version_id": v["id"], "revision_id": rid, "status": "Implemented"}
     assert c.post(url + "/reviews", headers=headers(h), json=answer).status_code == 200
     create(c, h, url, "2026-03")
+    cash = save(c, h, url, CASH)
+    save(c, h, url, CASH | {"reserve": "0"})
+    v["cash"] = cash["id"]
     return uid, h, url, v
 
 
@@ -64,6 +68,8 @@ def run(folder):
             "/plans/" + version["plan_id"],
             "/outcomes/" + version["id"],
             "/settings",
+            "/workspace",
+            "/workspace/" + version["cash"],
         ]
         expected = [c.get(control + path, headers=other).json() for path in paths]
         snapshot = perf_counter()
@@ -102,6 +108,21 @@ def run(folder):
     fence = datetime.now(UTC)
     path = folder / "independent.json"
     digest = capture(path)
+    # Verify a backup taken after purge independently of the pre-closure copy.
+    after = docker("pg_dump", "-Fc", "-U", "postgres", "phase3fresh")
+    docker("pg_restore", "--exit-on-error", "-U", "postgres", "-d", "phase4after", raw=after)
+    original = os.environ["MIGRATION_URL"]
+    os.environ["MIGRATION_URL"] = original.replace("/phase3fresh", "/phase4after")
+    assert replay(path, digest, fence) == 1
+    with create_engine(
+        os.environ["MIGRATION_URL"], hide_parameters=True, poolclass=NullPool
+    ).connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM workspace_versions")) == 2
+        assert not conn.scalar(
+            text("SELECT count(*) FROM workspace_versions WHERE business_id=:b"),
+            {"b": url.split("/")[-1]},
+        )
+    os.environ["MIGRATION_URL"] = original
     start = perf_counter()
     docker("pg_restore", "--exit-on-error", "-U", "postgres", "-d", "phase3restore", raw=backup)
     for key in ("DATABASE_URL", "MIGRATION_URL"):

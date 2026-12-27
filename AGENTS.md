@@ -1,6 +1,6 @@
 # Working on Margin
 
-Read the current phase plan and all four companion specifications under `docs/` before changing product behavior. Start with `git status --short`. Preserve user changes and the five original specifications. Record new decisions in a separate implementation note. The current release boundary is Phase 3, P1–P8, including outcome reviews, portability, retention, account closure and recovery. Keep maintenance privileges separate from the service. Never add empty navigation for future phases.
+Read the current phase plan and all four companion specifications under `docs/` before changing product behavior. Start with `git status --short`. Preserve user changes and the five original specifications. Record new decisions in a separate implementation note. The current release boundary is Phase 4, P1–P8 and F1–F6, including forecasts, budgets, cash, insights, menu costing, reviewed intake and the full account lifecycle. Keep accounting, cash and theoretical consumption separate. Preserve the Phase 4 plan and all prior release evidence. Use synthetic fixtures for providers unless approved sandbox access is available. Keep maintenance privileges separate from the service. Never add empty navigation for future phases.
 
 ## Boundaries
 

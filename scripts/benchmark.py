@@ -41,12 +41,52 @@ def main():
         raw = (
             "label,amount,category\n" + "".join(f"Line {i},0.01,sales\n" for i in range(2000))
         ).encode()
-        for kind in ("overview", "previews", "import"):
+        mix = (
+            "item,day,quantity,returned,refunds,discounts,net\n"
+            + "".join(f"Dish{i},2026-01-02,1,0,0,0,10.00\n" for i in range(500))
+        ).encode()
+        work = {
+            "forecast": {
+                "kind": "forecast",
+                "as_of": "2026-01",
+                "name": "Annual",
+                "basis": "cash",
+                "provisional": True,
+            },
+            "cash": {
+                "kind": "cash",
+                "name": "Schedule",
+                "start": "2026-01-01",
+                "opening_status": "estimated",
+                "opening": "100000",
+                "reserve": "10000",
+                "events": [
+                    {
+                        "label": "Rent",
+                        "day": "2026-01-01",
+                        "frequency": "weekly",
+                        "flow": "payment",
+                        "amount": "100",
+                    }
+                    for _ in range(20)
+                ],
+            },
+        }
+        for kind in ("overview", "previews", "forecast", "cash", "mix", "import"):
 
             def measure(item, batch, kind=kind):
                 h, b, a = item
                 start = perf_counter()
-                if kind == "overview":
+                if kind in work:
+                    result = c.post(b + "/workspace/previews", headers=h, json=work[kind])
+                elif kind == "mix":
+                    result = c.post(
+                        b + "/intake/extract",
+                        headers=h,
+                        data={"kind": "mix"},
+                        files={"file": ("example.csv", mix)},
+                    )
+                elif kind == "overview":
                     result = c.get(b + "/overview", headers=h)
                 elif kind == "previews":
                     result = c.post(b + "/previews", headers=h, json=a)

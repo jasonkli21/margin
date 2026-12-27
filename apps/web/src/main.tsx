@@ -15,6 +15,8 @@ import {
 import { useQuery, QueryClientProvider } from "@tanstack/react-query";
 import {
   LayoutDashboard,
+  ChartNoAxesCombined,
+  Utensils,
   GitFork,
   Files,
   Settings2,
@@ -35,6 +37,7 @@ import { Failure, Loading, Modal, useTask } from "./ui";
 import { Overview, Sample } from "./features/Overview";
 import { Settings, Setup } from "./features/Settings";
 import { Statements } from "./features/Statements";
+const Workspace = lazy(() => import("./features/workspace/Workspace"));
 const Editor = lazy(() =>
   import("./features/Editor").then(({ Editor }) => ({ default: Editor })),
 );
@@ -116,6 +119,8 @@ function Shell() {
                 ...(business
                   ? [
                       ["/decisions", "Decisions", GitFork] as const,
+                      ["/forecast", "Forecast", ChartNoAxesCombined] as const,
+                      ["/menu", "Menu", Utensils] as const,
                       ["/settings", "Settings", Settings2] as const,
                     ]
                   : []),
@@ -182,6 +187,17 @@ function Shell() {
           <Setup />
         ) : (
           <Routes key={business.id}>
+            {["/forecast", "/menu"].map((path) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <Workspace b={business} />
+                  </Suspense>
+                }
+              />
+            ))}
             <Route
               path="/decisions"
               element={

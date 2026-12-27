@@ -18,7 +18,7 @@ export function ExportFile({
   review,
 }: {
   b: Business;
-  scope: "account" | "comparison" | "statement";
+  scope: "account" | "comparison" | "statement" | "workspace";
   versions?: string[];
   revision?: string;
   review?: string;

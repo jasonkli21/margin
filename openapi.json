@@ -3856,7 +3856,8 @@
               "enum": [
                 "statement",
                 "comparison",
-                "account"
+                "account",
+                "workspace"
               ],
               "type": "string",
               "title": "Scope"
@@ -4301,10 +4302,1013 @@
           }
         }
       }
+    },
+    "/api/v1/businesses/{business_id}/workspace": {
+      "get": {
+        "summary": "Library",
+        "operationId": "library_api_v1_businesses__business_id__workspace_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Library"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Confirm Work",
+        "operationId": "confirm_work_api_v1_businesses__business_id__workspace_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWork"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{business_id}/menu": {
+      "get": {
+        "summary": "Current Menu",
+        "operationId": "current_menu_api_v1_businesses__business_id__menu_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{business_id}/insights": {
+      "get": {
+        "summary": "Findings",
+        "operationId": "findings_api_v1_businesses__business_id__insights_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Findings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{business_id}/workspace/{ref}": {
+      "get": {
+        "summary": "Saved Work",
+        "operationId": "saved_work_api_v1_businesses__business_id__workspace__ref__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ref"
+            }
+          },
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{business_id}/workspace/previews": {
+      "post": {
+        "summary": "Preview Work",
+        "operationId": "preview_work_api_v1_businesses__business_id__workspace_previews_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MonthlyPlan"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Cash"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Ingredient"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Recipe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Mix"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Invoice"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CompareMonths"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Dismiss"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "forecast": "#/components/schemas/MonthlyPlan",
+                    "budget": "#/components/schemas/MonthlyPlan",
+                    "cash": "#/components/schemas/Cash",
+                    "ingredient": "#/components/schemas/Ingredient",
+                    "recipe": "#/components/schemas/Recipe",
+                    "mix": "#/components/schemas/Mix",
+                    "invoice": "#/components/schemas/Invoice",
+                    "tracking": "#/components/schemas/CompareMonths",
+                    "dismiss": "#/components/schemas/Dismiss"
+                  }
+                },
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{business_id}/intake/extract": {
+      "post": {
+        "summary": "Intake",
+        "operationId": "intake_api_v1_businesses__business_id__intake_extract_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_intake_api_v1_businesses__business_id__intake_extract_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Extraction"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Accounting": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "accrual"
+        ]
+      },
       "Actual": {
         "properties": {
           "revision": {
@@ -4599,6 +5603,41 @@
         ],
         "title": "Answer"
       },
+      "Balance": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "opening": {
+            "type": "string",
+            "title": "Opening"
+          },
+          "receipts": {
+            "type": "string",
+            "title": "Receipts"
+          },
+          "payments": {
+            "type": "string",
+            "title": "Payments"
+          },
+          "closing": {
+            "type": "string",
+            "title": "Closing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "opening",
+          "receipts",
+          "payments",
+          "closing"
+        ],
+        "title": "Balance"
+      },
       "Baseline": {
         "properties": {
           "revision": {
@@ -4683,6 +5722,30 @@
           "warnings"
         ],
         "title": "Baseline"
+      },
+      "Body_intake_api_v1_businesses__business_id__intake_extract_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "mix"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "kind"
+        ],
+        "title": "Body_intake_api_v1_businesses__business_id__intake_extract_post"
       },
       "Body_upload_api_v1_businesses__business_id__drafts_import_post": {
         "properties": {
@@ -4897,6 +5960,232 @@
         ],
         "title": "Business"
       },
+      "Cash": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "cash",
+            "title": "Kind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "opening": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Opening"
+          },
+          "reserve": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Reserve"
+          },
+          "opening_status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "estimated"
+            ],
+            "title": "Opening Status"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Events"
+          },
+          "deposits": {
+            "items": {
+              "$ref": "#/components/schemas/Deposits"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Deposits",
+            "default": []
+          },
+          "alternative_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternative To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "start",
+          "opening",
+          "reserve",
+          "opening_status",
+          "events"
+        ],
+        "title": "Cash"
+      },
+      "Change": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            "title": "Month"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "override",
+              "once",
+              "recurring"
+            ],
+            "title": "Mode"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Amount"
+          },
+          "additional": {
+            "type": "boolean",
+            "title": "Additional",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "group",
+          "month",
+          "mode",
+          "amount"
+        ],
+        "title": "Change"
+      },
+      "Closed": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "lines": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Lines"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "profit": {
+            "type": "string",
+            "title": "Profit"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          },
+          "revision": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Revision"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "month",
+          "lines",
+          "gross",
+          "profit",
+          "margin",
+          "revision",
+          "sequence",
+          "basis",
+          "zone",
+          "engine"
+        ],
+        "title": "Closed"
+      },
+      "CompareMonths": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "tracking",
+            "title": "Kind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "plans": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Plans"
+          },
+          "pins": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "title": "Pins",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "plans"
+        ],
+        "title": "CompareMonths"
+      },
       "ComparisonSelection": {
         "properties": {
           "versions": {
@@ -5028,6 +6317,67 @@
         ],
         "title": "Component"
       },
+      "ComponentUse": {
+        "properties": {
+          "ingredient": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredient",
+          "amount",
+          "unit"
+        ],
+        "title": "ComponentUse"
+      },
+      "ConfirmWork": {
+        "properties": {
+          "inputs": {
+            "$ref": "#/components/schemas/Work"
+          },
+          "preview_hash": {
+            "type": "string",
+            "title": "Preview Hash"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "inputs",
+          "preview_hash"
+        ],
+        "title": "ConfirmWork"
+      },
       "Confirmation": {
         "properties": {
           "name": {
@@ -5043,6 +6393,68 @@
           "name"
         ],
         "title": "Confirmation"
+      },
+      "CostLine": {
+        "properties": {
+          "ingredient": {
+            "type": "string",
+            "title": "Ingredient"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "pack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pack"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit_cents": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cents"
+          },
+          "batch_cents": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Cents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredient",
+          "source",
+          "pack",
+          "unit_cents",
+          "batch_cents"
+        ],
+        "title": "CostLine"
       },
       "Create": {
         "properties": {
@@ -5108,6 +6520,145 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Created"
+      },
+      "Deposits": {
+        "properties": {
+          "forecast": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Forecast"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            "title": "Month"
+          },
+          "fee_percent": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "delay": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Delay"
+          },
+          "splits": {
+            "type": "integer",
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Splits"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "forecast",
+          "month",
+          "fee_percent",
+          "delay",
+          "splits"
+        ],
+        "title": "Deposits"
+      },
+      "Dish": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "dish",
+            "title": "Kind",
+            "default": "dish"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "recipe-1.0.0"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CostLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "food": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food"
+          },
+          "packaging": {
+            "type": "string",
+            "title": "Packaging"
+          },
+          "food_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Percent"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "price",
+          "lines",
+          "food",
+          "packaging",
+          "food_percent",
+          "contribution"
+        ],
+        "title": "Dish"
+      },
+      "Dismiss": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "dismiss",
+            "title": "Kind"
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Evidence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "evidence"
+        ],
+        "title": "Dismiss"
       },
       "Draft": {
         "properties": {
@@ -5351,6 +6902,242 @@
         ],
         "title": "ErrorResponse"
       },
+      "Event": {
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Amount"
+          },
+          "flow": {
+            "type": "string",
+            "enum": [
+              "receipt",
+              "payment"
+            ],
+            "title": "Flow"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "once",
+              "weekly",
+              "biweekly",
+              "monthly"
+            ],
+            "title": "Frequency",
+            "default": "once"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "estimated",
+              "paid"
+            ],
+            "title": "Status",
+            "default": "confirmed"
+          },
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/ExceptionDate"
+            },
+            "type": "array",
+            "maxItems": 91,
+            "title": "Exceptions",
+            "default": []
+          },
+          "invoice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "day",
+          "amount",
+          "flow"
+        ],
+        "title": "Event"
+      },
+      "ExceptionDate": {
+        "properties": {
+          "scheduled": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduled"
+          },
+          "move_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scheduled"
+        ],
+        "title": "ExceptionDate"
+      },
+      "Extraction": {
+        "properties": {
+          "invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Invoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "uncertain": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncertain"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evidence",
+          "uncertain"
+        ],
+        "title": "Extraction"
+      },
+      "Findings": {
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Insight"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "enough": {
+            "type": "boolean",
+            "title": "Enough"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "enough"
+        ],
+        "title": "Findings"
+      },
+      "Flow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "signed": {
+            "type": "string",
+            "title": "Signed"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "day",
+          "signed",
+          "estimated"
+        ],
+        "title": "Flow"
+      },
       "FullMonth": {
         "properties": {
           "baseline_revision_id": {
@@ -5468,6 +7255,109 @@
         ],
         "title": "FullMonth"
       },
+      "Group": {
+        "type": "string",
+        "enum": [
+          "sales",
+          "cogs",
+          "labor",
+          "occupancy",
+          "other",
+          "depreciation"
+        ]
+      },
+      "Horizon": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "monthly",
+            "title": "Kind",
+            "default": "monthly"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "forecast-1.0.0"
+          },
+          "baseline": {
+            "items": {
+              "$ref": "#/components/schemas/Closed"
+            },
+            "type": "array",
+            "title": "Baseline"
+          },
+          "retrospective": {
+            "type": "boolean",
+            "title": "Retrospective"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthResult"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "annual": {
+            "$ref": "#/components/schemas/MonthResult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "baseline",
+          "retrospective",
+          "months",
+          "annual"
+        ],
+        "title": "Horizon"
+      },
+      "Impact": {
+        "properties": {
+          "recipe": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recipe"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Dish"
+          },
+          "after": {
+            "$ref": "#/components/schemas/Dish"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "period_change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Change"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipe",
+          "before",
+          "after",
+          "change",
+          "period_change"
+        ],
+        "title": "Impact"
+      },
       "Incremental": {
         "properties": {
           "baseline_revision_id": {
@@ -5570,6 +7460,65 @@
         ],
         "title": "Incremental"
       },
+      "Ingredient": {
+        "properties": {
+          "ingredient": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective"
+          },
+          "packs": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "cost": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Cost"
+          },
+          "usable_percent": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "kind": {
+            "type": "string",
+            "const": "ingredient",
+            "title": "Kind"
+          },
+          "portions": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredient",
+          "product",
+          "supplier",
+          "effective",
+          "packs",
+          "size",
+          "unit",
+          "cost",
+          "usable_percent",
+          "kind",
+          "portions"
+        ],
+        "title": "Ingredient"
+      },
       "Inputs": {
         "properties": {
           "basis": {
@@ -5662,6 +7611,289 @@
           "lines"
         ],
         "title": "Inputs"
+      },
+      "Insight": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "insights-1.0.0"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "observation": {
+            "type": "string",
+            "title": "Observation"
+          },
+          "threshold": {
+            "type": "string",
+            "title": "Threshold"
+          },
+          "impact": {
+            "type": "string",
+            "title": "Impact"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "sources": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "period",
+          "observation",
+          "threshold",
+          "impact",
+          "action",
+          "sources"
+        ],
+        "title": "Insight"
+      },
+      "InsightResult": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "observation",
+            "title": "Kind",
+            "default": "observation"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "insights-1.0.0"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Insight"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "title": "InsightResult"
+      },
+      "Invoice": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "invoice",
+            "title": "Kind"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "number": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "issued": {
+            "type": "string",
+            "format": "date",
+            "title": "Issued"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "unpaid"
+            ],
+            "title": "Status"
+          },
+          "obligation": {
+            "type": "boolean",
+            "title": "Obligation",
+            "default": false
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
+          },
+          "freight": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freight"
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Purchase"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "portions": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "extraction": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "csv-1",
+              "pdf-1"
+            ],
+            "title": "Extraction",
+            "default": "manual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "supplier",
+          "number",
+          "issued",
+          "status",
+          "tax",
+          "freight",
+          "fees",
+          "credits",
+          "total",
+          "items",
+          "portions"
+        ],
+        "title": "Invoice"
+      },
+      "Library": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/Summary"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "published": {
+            "items": {
+              "$ref": "#/components/schemas/Closed"
+            },
+            "type": "array",
+            "title": "Published"
+          },
+          "mappings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Mappings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "today",
+          "versions",
+          "published",
+          "mappings"
+        ],
+        "title": "Library"
       },
       "Line": {
         "properties": {
@@ -5994,6 +8226,461 @@
         ],
         "title": "Mapping"
       },
+      "MenuView": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PriceView"
+            },
+            "type": "array",
+            "title": "Prices"
+          },
+          "dishes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Dish"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Dishes"
+          },
+          "unresolved": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unresolved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "as_of",
+          "prices",
+          "dishes",
+          "unresolved"
+        ],
+        "title": "MenuView"
+      },
+      "Mix": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "mix",
+            "title": "Kind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            "title": "Month"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/Sale"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Sales"
+          },
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "month",
+          "sales"
+        ],
+        "title": "Mix"
+      },
+      "MixLine": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "recipe_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe Id"
+          },
+          "sources": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "food": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food"
+          },
+          "packaging": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packaging"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "quantity",
+          "recipe_id",
+          "sources",
+          "estimated",
+          "revenue",
+          "food",
+          "packaging",
+          "contribution"
+        ],
+        "title": "MixLine"
+      },
+      "MixReport": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "sales",
+            "title": "Kind",
+            "default": "sales"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "mix-1.0.0"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MixLine"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "by_item": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "By Item"
+          },
+          "covered": {
+            "type": "string",
+            "title": "Covered"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "food": {
+            "type": "string",
+            "title": "Food"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          },
+          "recorded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Closed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rows",
+          "by_item",
+          "covered",
+          "quantity",
+          "food",
+          "contribution",
+          "recorded",
+          "difference"
+        ],
+        "title": "MixReport"
+      },
+      "MonthResult": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "lines": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Lines"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "profit": {
+            "type": "string",
+            "title": "Profit"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "month",
+          "lines",
+          "gross",
+          "profit",
+          "margin"
+        ],
+        "title": "MonthResult"
+      },
+      "MonthlyPlan": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "forecast",
+              "budget"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "as_of": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            "title": "As Of"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/Accounting"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "mean",
+              "manual",
+              "prior",
+              "copy"
+            ],
+            "title": "Method",
+            "default": "mean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional",
+            "default": false
+          },
+          "monthly_growth": {
+            "$ref": "#/components/schemas/Rate",
+            "default": "0"
+          },
+          "fixed": {
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "object",
+            "title": "Fixed"
+          },
+          "ratios": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Rate"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "object",
+            "title": "Ratios"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array",
+            "maxItems": 144,
+            "title": "Edits",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "as_of",
+          "basis"
+        ],
+        "title": "MonthlyPlan"
+      },
+      "MonthlyVariance": {
+        "properties": {
+          "expected": {
+            "$ref": "#/components/schemas/MonthResult"
+          },
+          "observed": {
+            "$ref": "#/components/schemas/MonthResult"
+          },
+          "effects": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Effects"
+          },
+          "gap": {
+            "type": "string",
+            "title": "Gap"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected",
+          "observed",
+          "effects",
+          "gap",
+          "points"
+        ],
+        "title": "MonthlyVariance"
+      },
+      "Name": {
+        "type": "string",
+        "maxLength": 160,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f]*$"
+      },
       "Outcome": {
         "properties": {
           "engine": {
@@ -6157,6 +8844,55 @@
           "trend"
         ],
         "title": "Overview"
+      },
+      "Pack": {
+        "properties": {
+          "ingredient": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective"
+          },
+          "packs": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "cost": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Cost"
+          },
+          "usable_percent": {
+            "$ref": "#/components/schemas/Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredient",
+          "product",
+          "supplier",
+          "effective",
+          "packs",
+          "size",
+          "unit",
+          "cost",
+          "usable_percent"
+        ],
+        "title": "Pack"
       },
       "Period": {
         "properties": {
@@ -6337,6 +9073,30 @@
         ],
         "title": "Preview"
       },
+      "PriceView": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source"
+          },
+          "pack": {
+            "$ref": "#/components/schemas/Pack"
+          },
+          "per_unit_cents": {
+            "type": "string",
+            "title": "Per Unit Cents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "pack",
+          "per_unit_cents"
+        ],
+        "title": "PriceView"
+      },
       "Projection": {
         "properties": {
           "sales_cents": {
@@ -6512,6 +9272,80 @@
         ],
         "title": "Published"
       },
+      "Purchase": {
+        "properties": {
+          "description": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "unit_price": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Unit Price"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "ingredient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usable_percent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "default": false
+          },
+          "excluded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unit",
+          "unit_price",
+          "size"
+        ],
+        "title": "Purchase"
+      },
+      "Quantity": {
+        "type": "string",
+        "pattern": "^[0-9]{1,8}(\\.[0-9]{1,6})?$"
+      },
+      "Rate": {
+        "type": "string",
+        "pattern": "^-?[0-9]{1,3}(\\.[0-9]{1,8})?$"
+      },
       "Receipt": {
         "properties": {
           "receipt": {
@@ -6526,6 +9360,57 @@
           "receipt"
         ],
         "title": "Receipt"
+      },
+      "Recipe": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "recipe",
+            "title": "Kind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "effective": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective"
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Price"
+          },
+          "portions": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "packaging": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Packaging",
+            "default": "0"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentUse"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Ingredients"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "effective",
+          "price",
+          "portions",
+          "ingredients"
+        ],
+        "title": "Recipe"
       },
       "Report": {
         "properties": {
@@ -6629,6 +9514,90 @@
           "source"
         ],
         "title": "Report"
+      },
+      "Repriced": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "prices",
+            "title": "Kind",
+            "default": "prices"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "price-1.0.0"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/Pack"
+            },
+            "type": "array",
+            "title": "Prices"
+          },
+          "impacts": {
+            "items": {
+              "$ref": "#/components/schemas/Impact"
+            },
+            "type": "array",
+            "title": "Impacts"
+          },
+          "payable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payable"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prices",
+          "impacts"
+        ],
+        "title": "Repriced"
+      },
+      "Result": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Horizon"
+          },
+          {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          {
+            "$ref": "#/components/schemas/Dish"
+          },
+          {
+            "$ref": "#/components/schemas/Repriced"
+          },
+          {
+            "$ref": "#/components/schemas/MixReport"
+          },
+          {
+            "$ref": "#/components/schemas/Tracking"
+          },
+          {
+            "$ref": "#/components/schemas/InsightResult"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "dish": "#/components/schemas/Dish",
+            "monthly": "#/components/schemas/Horizon",
+            "observation": "#/components/schemas/InsightResult",
+            "prices": "#/components/schemas/Repriced",
+            "sales": "#/components/schemas/MixReport",
+            "schedule": "#/components/schemas/Schedule",
+            "tracking": "#/components/schemas/Tracking"
+          }
+        }
       },
       "Review": {
         "properties": {
@@ -6903,6 +9872,77 @@
         ],
         "title": "Rules"
       },
+      "Sale": {
+        "properties": {
+          "source_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "returned": {
+            "$ref": "#/components/schemas/Quantity",
+            "default": "0"
+          },
+          "refunds": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Refunds",
+            "default": "0"
+          },
+          "discounts": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]{0,14})$",
+            "title": "Discounts",
+            "default": "0"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,14})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "day",
+          "quantity"
+        ],
+        "title": "Sale"
+      },
       "SavePlan": {
         "properties": {
           "inputs": {
@@ -6974,6 +10014,123 @@
           "preview_hash"
         ],
         "title": "SavePlan"
+      },
+      "Schedule": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "schedule",
+            "title": "Kind",
+            "default": "schedule"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "cash-1.0.0"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/Flow"
+            },
+            "type": "array",
+            "title": "Flows"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Balance"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/Week"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "low_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Low Day"
+          },
+          "low": {
+            "type": "string",
+            "title": "Low"
+          },
+          "gap": {
+            "type": "string",
+            "title": "Gap"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "negative": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative"
+          },
+          "gross_sales": {
+            "type": "string",
+            "title": "Gross Sales"
+          },
+          "processing_fees": {
+            "type": "string",
+            "title": "Processing Fees"
+          },
+          "outside": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Outside"
+          },
+          "gap_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "flows",
+          "days",
+          "weeks",
+          "low_day",
+          "low",
+          "gap",
+          "below",
+          "negative",
+          "gross_sales",
+          "processing_fees",
+          "outside",
+          "gap_day"
+        ],
+        "title": "Schedule"
       },
       "Settings": {
         "properties": {
@@ -7047,6 +10204,47 @@
           "current_revision"
         ],
         "title": "Source"
+      },
+      "Summary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "sequence",
+          "created_at",
+          "current"
+        ],
+        "title": "Summary"
       },
       "Target": {
         "properties": {
@@ -7165,6 +10363,75 @@
         ],
         "title": "Totals"
       },
+      "Tracking": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "tracking",
+            "title": "Kind",
+            "default": "tracking"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "default": "tracking-1.0.0"
+          },
+          "revisions": {
+            "items": {
+              "$ref": "#/components/schemas/Closed"
+            },
+            "type": "array",
+            "title": "Revisions"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "uncovered": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Uncovered"
+          },
+          "monthly": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MonthlyVariance"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Monthly"
+          },
+          "ytd": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MonthlyVariance"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Ytd"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revisions",
+          "missing",
+          "uncovered",
+          "monthly",
+          "ytd"
+        ],
+        "title": "Tracking"
+      },
       "Trend": {
         "properties": {
           "engine": {
@@ -7209,6 +10476,18 @@
           "basis"
         ],
         "title": "Trend"
+      },
+      "Unit": {
+        "type": "string",
+        "enum": [
+          "kg",
+          "g",
+          "lb",
+          "oz",
+          "l",
+          "ml",
+          "each"
+        ]
       },
       "Variance": {
         "properties": {
@@ -7365,6 +10644,166 @@
           "preview"
         ],
         "title": "Version"
+      },
+      "Week": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "opening": {
+            "type": "string",
+            "title": "Opening"
+          },
+          "receipts": {
+            "type": "string",
+            "title": "Receipts"
+          },
+          "payments": {
+            "type": "string",
+            "title": "Payments"
+          },
+          "closing": {
+            "type": "string",
+            "title": "Closing"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "low": {
+            "type": "string",
+            "title": "Low"
+          },
+          "low_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Low Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "opening",
+          "receipts",
+          "payments",
+          "closing",
+          "end",
+          "low",
+          "low_day"
+        ],
+        "title": "Week"
+      },
+      "Work": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MonthlyPlan"
+          },
+          {
+            "$ref": "#/components/schemas/Cash"
+          },
+          {
+            "$ref": "#/components/schemas/Ingredient"
+          },
+          {
+            "$ref": "#/components/schemas/Recipe"
+          },
+          {
+            "$ref": "#/components/schemas/Mix"
+          },
+          {
+            "$ref": "#/components/schemas/Invoice"
+          },
+          {
+            "$ref": "#/components/schemas/CompareMonths"
+          },
+          {
+            "$ref": "#/components/schemas/Dismiss"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "budget": "#/components/schemas/MonthlyPlan",
+            "cash": "#/components/schemas/Cash",
+            "dismiss": "#/components/schemas/Dismiss",
+            "forecast": "#/components/schemas/MonthlyPlan",
+            "ingredient": "#/components/schemas/Ingredient",
+            "invoice": "#/components/schemas/Invoice",
+            "mix": "#/components/schemas/Mix",
+            "recipe": "#/components/schemas/Recipe",
+            "tracking": "#/components/schemas/CompareMonths"
+          }
+        }
+      },
+      "WorkPreview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "preview_hash": {
+            "type": "string",
+            "title": "Preview Hash"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/Work"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "previous_id",
+          "sequence",
+          "zone",
+          "preview_hash",
+          "fingerprint",
+          "inputs",
+          "result"
+        ],
+        "title": "WorkPreview"
       }
     },
     "securitySchemes": {

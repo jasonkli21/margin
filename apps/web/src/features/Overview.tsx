@@ -1,3 +1,4 @@
+import { Insights } from "./workspace/Insights";
 import { ExportFile } from "./Portability";
 import { useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -141,8 +142,19 @@ export function Overview({ b }: { b: Business }) {
   });
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
   if (!q.data) return <Loading />;
-  if (!q.data.some((p) => p.current)) return <Start b={b} items={q.data} />;
-  return <Dashboard items={q.data} b={b} />;
+  if (!q.data.some((p) => p.current))
+    return (
+      <>
+        <Start b={b} items={q.data} />
+        <Insights b={b} />
+      </>
+    );
+  return (
+    <>
+      <Dashboard items={q.data} b={b} />
+      <Insights b={b} />
+    </>
+  );
 }
 function Dashboard({
   items,

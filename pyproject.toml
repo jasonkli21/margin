@@ -3,9 +3,16 @@ name = "margin"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
- "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.11,<3",
- "sqlalchemy>=2.0.40,<2.1", "psycopg[binary]>=3.2,<4", "alembic>=1.15,<2",
- "firebase-admin>=7,<8", "python-multipart>=0.0.20", "tzdata"
+ "fastapi>=0.115,<1",
+ "uvicorn>=0.34,<1",
+ "pydantic>=2.11,<3",
+ "sqlalchemy>=2.0.40,<2.1",
+ "psycopg[binary]>=3.2,<4",
+ "alembic>=1.15,<2",
+ "firebase-admin>=7,<8",
+ "python-multipart>=0.0.20",
+ "tzdata",
+ "pypdf>=6,<8",
 ]
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis>=6", "httpx>=0.28", "ruff>=0.11", "mypy>=1.15"]

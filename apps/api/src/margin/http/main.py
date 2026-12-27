@@ -3,6 +3,7 @@ import logging
 import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -22,6 +23,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from margin.adapters.auth import firebase, verify
 from margin.adapters.config import database_url
 from margin.adapters.csv_import import MAX_BYTES, parse
+from margin.adapters.intake import Extraction, extract
 from margin.adapters.store import Store
 from margin.application.contracts import (
     Business,
@@ -55,6 +57,15 @@ from margin.application.outcomes import (
     Receipt,
     ReviewPage,
 )
+from margin.application.workspace import (
+    ConfirmWork,
+    Findings,
+    Library,
+    Work,
+    WorkPreview,
+    Workspace,
+)
+from margin.domain.menu import MenuView
 from margin.domain.planning import Scenario
 from margin.domain.statements import Basis, Convention, Inputs, Month
 
@@ -77,8 +88,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 text("""SELECT current_user='margin_runtime' AND NOT rolsuper AND NOT rolbypassrls
                 AND NOT pg_has_role(current_user,'margin_migrate','MEMBER')
                 AND NOT has_schema_privilege(current_user,'public','CREATE')
-                AND (SELECT count(*)=3 FROM pg_class WHERE oid IN
-                  ('public.outcome_reviews'::regclass,'public.deletion_jobs'::regclass,'public.pilot_events'::regclass)
+                AND NOT has_column_privilege('public.workspace_versions','ordinal','INSERT')
+                AND NOT has_column_privilege('public.workspace_versions','created_at','INSERT')
+                AND (SELECT count(*)=4 FROM pg_class WHERE oid IN
+                  ('public.workspace_versions'::regclass,'public.outcome_reviews'::regclass,'public.deletion_jobs'::regclass,'public.pilot_events'::regclass)
                   AND relforcerowsecurity AND row_security_active(oid)
                   AND NOT has_any_column_privilege(oid,'UPDATE')
                   AND NOT has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER'))
@@ -236,7 +249,8 @@ async def invalid(req: Request, exc: RequestValidationError | ValidationError) -
         [
             (
                 "Unknown field"
-                if e["type"] == "extra_forbidden" or "coverage" in e["loc"]
+                if e["type"] == "extra_forbidden"
+                or any(k in e["loc"] for k in ("coverage", "fixed", "ratios"))
                 else ".".join(map(str, e["loc"]))[:100]
             )
             + " · "
@@ -255,7 +269,7 @@ async def one_file(request: Request) -> None:
         len(form) != len(form.multi_items())
         or sum(not isinstance(v, str) for v in form.values()) != 1
     ):
-        raise Problem(422, "Upload one CSV file and one value per field.")
+        raise Problem(422, "Upload one file and one value per field.")
 
 
 def session(
@@ -270,7 +284,7 @@ def session(
     )
     with request.app.state.engine.begin() as conn:
         read = (request.method == "GET" and not exporting) or request.url.path.endswith(
-            ("/previews", "/comparisons")
+            ("/previews", "/comparisons", "/extract")
         )
         if read:
             conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
@@ -514,7 +528,7 @@ def record_review(data: Answer, key: Key, service: Use) -> Entry:
     responses={200: {"content": {"text/csv": {}, "application/zip": {}}}},
 )
 def download(
-    scope: Literal["statement", "comparison", "account"],
+    scope: Literal["statement", "comparison", "account", "workspace"],
     service: Use,
     versions: Annotated[list[UUID] | None, Query(max_length=3)] = None,
     revision: UUID | None = None,
@@ -545,6 +559,43 @@ def close_account(business_id: UUID, data: Confirmation, key: Key, service: Use)
     return service.close(business_id, data, key)
 
 
+@b.get("/workspace")
+def library(service: Use) -> Library:
+    return Workspace(service.db).library()
+
+
+@b.get("/menu")
+def current_menu(service: Use, as_of: date | None = None) -> MenuView:
+    return Workspace(service.db).menu(as_of)
+
+
+@b.get("/insights")
+def findings(service: Use) -> Findings:
+    return Workspace(service.db).findings()
+
+
+@b.get("/workspace/{ref}")
+def saved_work(ref: UUID, service: Use) -> WorkPreview:
+    return Workspace(service.db).get_work(ref)
+
+
+@b.post("/workspace/previews")
+def preview_work(data: Work, service: Use) -> WorkPreview:
+    return Workspace(service.db).work_preview(data)
+
+
+@b.post("/workspace")
+def confirm_work(data: ConfirmWork, key: Key, service: Use, tag: Tag = None) -> WorkPreview:
+    return Workspace(service.db).confirm(data, key, tag)
+
+
+@b.post("/intake/extract", dependencies=[Depends(one_file)])
+def intake(
+    file: UploadFile, kind: Annotated[Literal["invoice", "mix"], Form()], service: Use
+) -> Extraction:
+    return extract(file.file.read(MAX_BYTES + 1), kind, file.filename or "")
+
+
 api.include_router(b)
 app.include_router(api)
 dist = Path(os.getenv("WEB_DIST", "apps/web/dist"))
@@ -565,4 +616,11 @@ def missing_api(path: str) -> None:
 def spa(path: str) -> Response:
     if path.split("/")[0] in ("api", "health") or not (dist / "index.html").exists():
         raise Problem(404, "Resource unavailable.")
-    return FileResponse(dist / (path if path in {"sample.json", "template.csv"} else "index.html"))
+    return FileResponse(
+        dist
+        / (
+            path
+            if path in {"sample.json", "template.csv", "invoice.csv", "mix.csv"}
+            else "index.html"
+        )
+    )

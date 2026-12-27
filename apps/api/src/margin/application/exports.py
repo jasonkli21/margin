@@ -18,6 +18,7 @@ from .outcomes import Outcomes, ReviewPage
 
 LIMIT = 24 * 1024 * 1024
 FILES = {
+    "workspace_versions": "Forecast, budget, cash, tracking, menu, intake and dismissed evidence history",
     "businesses": "Settings and reporting defaults",
     "locations": "Restaurant location",
     "accounts": "Account keys",
@@ -36,6 +37,7 @@ FILES = {
 # internal metadata to an owner-visible relation.
 LINE_COLUMNS = "id,parent_id,position,source_cents,cents,mapping_id,rule_id,rule_version,details"
 COLUMNS = {
+    "workspace_versions": "id,kind,title,source_key,sequence,previous_id,zone,created_at,fingerprint,preview_hash,inputs,result",
     "businesses": "name,zone,basis,currency,version,rules_version",
     "locations": "id,name,zone",
     "accounts": "id,account_key",
@@ -383,6 +385,15 @@ class Reports(Outcomes):
                     )
                 comparison(sheet, v, page)
             raw = sheet.content()
+        elif (
+            scope == "workspace" and versions and len(versions) == 1 and not revision and not review
+        ):
+            from .workspace import Workspace
+            from .workspace_csv import workspace_csv
+
+            sheet = Sheet()
+            workspace_csv(sheet, Workspace(self.db).get_work(versions[0]))
+            raw = sheet.content()
         elif scope == "account" and not any((versions, revision, review)):
             raw = self.archive()
         else:
@@ -394,7 +405,7 @@ class Reports(Outcomes):
     def completed(self, ref: UUID) -> None:
         self.db.one(
             """SELECT 1 FROM audit_events WHERE business_id=:b AND actor=:s
-          AND object_id=:ref AND action IN ('prepared_account','prepared_statement','prepared_comparison')""",
+          AND object_id=:ref AND action IN ('prepared_workspace','prepared_account','prepared_statement','prepared_comparison')""",
             ref=ref,
         )
         self.db.run(
