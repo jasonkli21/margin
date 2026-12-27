@@ -2,7 +2,7 @@
 
 Margin turns one restaurant’s monthly USD income statements into a profit report, a comparison with another month and a revision history. Use manual entry or a flat CSV, then model hiring, changes in price or volume, a lease and sales targets. Compare up to three saved versions, review outcomes against published results, and keep original decisions and reviews through corrections. Download reports or take a full account archive from Settings. Build a twelve-month operating forecast, publish a budget and check daily cash over thirteen weeks. Review invoices, price recipes and compare item sales with theoretical costs. Margin does not provide tax advice or run a general ledger.
 
-**Use synthetic data only.** Start with [Phase 4 implementation and evidence](docs/phase-4-implementation.md), [the Phase 4 plan](docs/MARGIN_PHASE_4_IMPLEMENTATION.md) and [Phase 3 implementation and evidence](docs/phase-3-implementation.md), [operations](docs/phase-3-operations.md) and [pilot gates](docs/phase-3-pilot.md). See the [independent Phase 3 review](docs/phase-3-independent-review.md) and [fixes and verification](docs/phase-3-review-fixes.md). Earlier evidence includes the [Phase 2 delivery notes](docs/phase-2-implementation.md), [independent review](docs/phase-2-independent-review.md), [fixes and verification](docs/phase-2-review-fixes.md) and [pre-pilot gates](docs/phase-1-implementation.md#before-real-data) before connecting any live owner accounts.
+**Use synthetic data only.** See the [final review and verification](docs/final-review-and-hardening.md), [implementation decisions](docs/hardening-implementation.md), [operator runbook](docs/phase-3-operations.md) and [open pilot gates](docs/phase-3-pilot.md). The [Phase 4 plan](docs/MARGIN_PHASE_4_IMPLEMENTATION.md) defines the release boundary. Earlier plans, delivery notes, independent reviews and follow-up evidence remain in [docs](docs/).
 
 ## Run locally
 
@@ -13,7 +13,7 @@ From the repository root, start the database and apply migrations.
 ```sh
 make bootstrap
 make db
-make migrate
+make migrate migration-check
 ```
 
 Bootstrap creates `.env` from [.env.example](.env.example) once and installs the locked dependencies. The bundled credentials work only with the development database. Run these in three terminals and keep them open.
@@ -37,7 +37,7 @@ Start the emulator before signing in. Local sign-in creates an anonymous emulato
 
 ## Model a decision
 
-For an existing Phase 1 installation, apply `make migrate` and check `make migration-check` for head 006. Restart the API and web process. Plans saved with planning-1.0.0 keep their original results. Choose **Review model upgrade** before saving a new version with planning-1.0.1. When correcting an older plan, choose cost treatments again if its source identity cannot be verified. The public sample stays read-only. Use the private synthetic business above.
+For existing installations, check the [role prerequisites](docs/phase-3-operations.md) before migrating. Confirm head 007, restart the service and reload open tabs. Plans saved with planning-1.0.0 keep their original results. Choose **Review model upgrade** before saving a new version with planning-1.0.1. When correcting an older plan, choose cost treatments again if its source identity cannot be verified. The public sample stays read-only. Use the private synthetic business above.
 
 1. In **Overview**, choose February 2026, the template month with $10,000 in sales and $2,000 in profit. Choose **Model a decision → Should I add a shift?** Name it Expected and use March as the target. No March statement is required.
 2. Enter 3000 loaded monthly cost, 4000 new monthly sales and 60 for the share kept after extra variable expenses. Enter 25 open days and 32 for the planned net check. A shift needs $5,000 in new sales, or $200 per day. That averages 6.25 checks. Aim for 7 whole checks. At $4,000 of sales, profit falls $600 to $1,400. Try 300 lost contribution and check that required sales rise to $5,500. Clear that field and **Save decision**.
@@ -63,13 +63,13 @@ Use the saved March shift above. To see a worked example without signing in, exp
 Use a fresh synthetic restaurant on the migrated database. The sample remains read-only. The Forecast and Menu workspaces store reviewed versions. Choose **Edit or refresh** to preview changes. Saving under the same name creates a successor after review. Previous versions remain available under **Saved versions**. A sales batch uses its batch name as identity. An invoice uses supplier and invoice number. Edits and pending files last only in this tab.
 
 1. Publish January 2026 with $11,000 sales and $8,800 rent. Confirm all other costs zero for this example. Under **Forecast → Monthly**, confirm the provisional baseline and preview. Flat monthly profit is $2,200 and twelve-month profit is $26,400. Expand a month for its lines. Save and choose **Create budget**. In **Edit monthly cells**, override March occupancy to $8,900. Preview and publish.
-2. Publish February with $10,600 sales and $8,800 rent. In **Forecast → Compare**, choose both versions. February is $400 adverse. Save and download the workspace CSV. Correct February rent to $8,900. Reopen the comparison to see the original gap. Edit and preview for the new $500 adverse gap. Reopen the forecast, move the as-of month to February, review the two-month baseline and save a successor. The budget stays fixed.
+2. Publish February with $10,600 sales and $8,800 rent. In **Forecast → Compare**, choose both versions. February is $400 adverse. Save and download the workspace CSV. On narrow screens expand **Saved versions** to reopen a record. Correct February rent to $8,900. Reopen the comparison to see the original gap. Edit and preview for the new $500 adverse gap. Reopen the forecast, move the as-of month to February, review the two-month baseline and save a successor. The budget stays fixed.
 3. Under **Cash**, start March 1 with $5,000 available before the first event and a $2,000 reserve. Add a March 2 payroll payment of $4,200 and a March 5 receipt of $3,500. Preview the $800 low and $1,200 reserve gap. Select week one to check the $4,300 close. Save, choose **Model alternative** and move the receipt to March 1. The new low is $4,300. Reopen the base whenever needed. For a projected deposit, use a saved sales forecast and specify fees, timing and splits. When a settlement arrives, replace its scheduled deposit by date.
 
 ## Price a dish and review a delivery
 
 1. In **Menu → Ingredients**, add Tomatoes from Grove Foods on January 1, 2026. One 5 kg pack costs $40 with 80% usable yield. Preview and save. In **Recipes**, create Soup on February 1 with one portion, 150 g Tomatoes, no packaging and a $12 net price. Contribution before labor and overhead is $10.50.
-2. Under **Invoices**, choose [the CSV](apps/web/public/invoice.csv) or [the first synthetic PDF](tests/fixtures/invoice-1.pdf). Choose **Review file** and check the source against the fields. Map Tomatoes with 80% yield, approve its price, confirm payment status and offer the unpaid bill in Cash. Compare 100 servings. The $48 pack increases theoretical cost from $1.50 to $1.80 and reduces contribution by $30 over 100 servings. Confirm the $52 total including tax and freight. Open **Recipes** and set prices as of March 2. The original saved Soup still opens at $1.50.
+2. Under **Invoices**, choose [the CSV](apps/web/public/invoice.csv) or [the first synthetic PDF](tests/fixtures/invoice-1.pdf). Choose **Review file** and check the source against the fields. Map Tomatoes with 80% yield, approve its price, offer the bill in Cash and check **I verified this invoice is unpaid**. Editing bill details clears the Cash selection. Compare 100 servings. The $48 pack increases theoretical cost from $1.50 to $1.80 and reduces contribution by $30 over 100 servings. Confirm the $52 total including tax and freight. Open **Recipes** and set prices as of March 2. The original saved Soup still opens at $1.50.
 3. In **Cash**, start March 14 at $100 with a $75 reserve. In **Add a reviewed invoice**, include the March 15 bill once. Remove any matching estimate. The reserve gap is $27. No purchase or payment changes statement expenses.
 4. In **Sales mix**, load [the POS template](apps/web/public/mix.csv) and map BOWL to Soup for this example. Leave SOUP unmapped to see 99 of 119 portions costed. Fix mappings before interpreting full contribution. Use daily aggregate rows, positive refund and discount amounts, and observed net sales after both deductions. A blank net uses list price where available.
 
@@ -91,10 +91,17 @@ Enter dollars without currency symbols. Quoted thousands groups and parenthetica
 | `pnpm --filter web exec playwright install chromium` | One-time browser install |
 | `make e2e` | Playwright against all three running processes. Use `PW_CHANNEL=chrome make e2e` for installed Chrome |
 | `make build` | Type-check and build production web assets |
-| `make smoke` | Build and run the image against the local Compose database. Check port 18081 and stop the test container |
+| `make smoke` | Build the non-root image, parse a synthetic PDF offline and test routing and caching against the local Compose database on port 18081 |
+| `make drill` | With Docker and the demo Auth emulator running, create and retire a separate PostgreSQL container for the [recovery rehearsal](docs/phase-3-operations.md#recovery-and-deletion-evidence) |
+| `make migration-check` | Require schema head 007 |
 | `make migrate` | Apply pending Alembic revisions under the migration role |
 
+For local timing, start the demo API and emulator, then run `PYTHONPATH=apps/api/src:apps/api/tests .venv/bin/python scripts/benchmark.py` on a disposable setup. This creates ten synthetic accounts and import drafts. Set `BENCH_PORT` for a different loopback API port.
+
 ## Troubleshooting
+
+- A temporary verification or capacity error leaves the editor open. Retry from that tab. An expired session clears private state. The local emulator creates a new anonymous owner on the next sign-in.
+- Account export requires recent sign-in. The ZIP holds ordered JSON files and a manifest. Download individual CSV reports separately. If preparation exceeds 24 MiB the request fails without a partial archive. A complete larger export requires operator assistance, which remains a pilot prerequisite.
 
 - If a port is occupied, check the existing process before changing it. Compose binds only 127.0.0.1 port 55481. The emulator also uses hub ports 4400 and 4500. If Compose is a standalone executable, use `make db COMPOSE=docker-compose`.
 - Database roles are created by [local.sql](infra/local.sql) on first initialization. If the API refuses startup, check role names, migration status and the runtime URL. Never point the service at the migration or admin account.

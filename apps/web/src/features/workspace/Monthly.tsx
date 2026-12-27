@@ -12,7 +12,6 @@ export function Monthly({
   b,
   pinned,
 }: FormProps<Schema["MonthlyPlan"]> & { pinned?: Schema["Closed"][] }) {
-  const [through, copy] = useState("");
   const changes = p.edits ?? [];
   const valid = /^[1-9]\d{3}-\d{2}$/.test(p.as_of);
   const months = Array.from({ length: 12 }, (_, i) =>
@@ -271,42 +270,11 @@ export function Monthly({
               </Check>
             )}
             {e.mode === "override" && (
-              <div className="actions">
-                <Pick
-                  label="Copy through"
-                  value={through}
-                  options={{
-                    "": "Choose end month",
-                    ...Object.fromEntries(
-                      months.filter((m) => m > e.month).map((m) => [m, m]),
-                    ),
-                  }}
-                  on={copy}
-                />
-                <button
-                  disabled={!through || through <= e.month}
-                  onClick={() => {
-                    const fill = months.filter(
-                      (m) =>
-                        m > e.month &&
-                        m <= through &&
-                        !changes.some(
-                          (c) => c.group === e.group && c.month === m,
-                        ),
-                    );
-                    set({
-                      ...p,
-                      edits: [
-                        ...changes,
-                        ...fill.map((month) => ({ ...e, month })),
-                      ],
-                    });
-                    copy("");
-                  }}
-                >
-                  Copy to unedited months
-                </button>
-              </div>
+              <CopyOverride
+                key={e.group + "/" + e.month + "/" + p.as_of}
+                {...{ e, months, changes }}
+                on={(edits) => set({ ...p, edits })}
+              />
             )}
           </>
         )}
@@ -315,13 +283,24 @@ export function Monthly({
   );
 }
 
-export function MonthlyReport({ r }: { r: Schema["Horizon"] }) {
+export function MonthlyReport({
+  r,
+  plan,
+}: {
+  r: Schema["Horizon"];
+  plan: Schema["MonthlyPlan"];
+}) {
   return (
     <>
       <h2>
         {money(r.annual.profit)} operating profit · {percent(r.annual.margin)}{" "}
         margin
       </h2>
+      <small>
+        {plan.kind === "budget" ? "Budget" : "Forecast"} · {r.months[0].month} –{" "}
+        {r.months.at(-1)!.month} · {plan.basis} basis ·{" "}
+        {money(r.annual.lines.sales)} net sales
+      </small>
       <small>
         {r.retrospective ? "Retrospective reconstruction · " : ""}
         {r.baseline.length === 0
@@ -377,5 +356,49 @@ export function MonthlyReport({ r }: { r: Schema["Horizon"] }) {
         needs positive sales.
       </small>
     </>
+  );
+}
+
+function CopyOverride({
+  e,
+  months,
+  changes,
+  on,
+}: {
+  e: Schema["Change"];
+  months: string[];
+  changes: Schema["Change"][];
+  on: (edits: Schema["Change"][]) => void;
+}) {
+  const [through, copy] = useState("");
+  return (
+    <div className="actions">
+      <Pick
+        label="Copy through"
+        value={through}
+        options={{
+          "": "Choose end month",
+          ...Object.fromEntries(
+            months.filter((m) => m > e.month).map((m) => [m, m]),
+          ),
+        }}
+        on={copy}
+      />
+      <button
+        disabled={!through || through <= e.month}
+        onClick={() => {
+          const fill = months.filter(
+            (m) =>
+              m > e.month &&
+              m <= through &&
+              !changes.some((c) => c.group === e.group && c.month === m),
+          );
+          on([...changes, ...fill.map((month) => ({ ...e, month }))]);
+          copy("");
+        }}
+      >
+        Copy to unedited months
+      </button>
+    </div>
   );
 }

@@ -2,16 +2,32 @@
 
 import re
 from collections import Counter, defaultdict
-from decimal import Decimal
+from datetime import date
+from decimal import Decimal, localcontext
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+
+def calendar_day(value: object) -> object:
+    # Pydantic also accepts seconds since epoch. Financial dates are local days.
+    if (
+        type(value) is date
+        or isinstance(value, str)
+        and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+    ):
+        return value
+    raise ValueError("Use an ISO calendar date.")
+
+
+CalendarDay = Annotated[date, BeforeValidator(calendar_day)]
 ENGINE = "1.0.0"
 Basis = Literal["cash", "accrual", "unknown"]
 Month = Annotated[str, Field(pattern=r"^[1-9][0-9]{3}-(0[1-9]|1[0-2])$")]
 Cents = Annotated[str, Field(pattern=r"^-?(0|[1-9][0-9]{0,14})$")]
+# A source control can sum 2,000 individually valid 15-digit lines.
+Control = Annotated[str, Field(pattern=r"^-?(0|[1-9][0-9]{0,18})$")]
 Label = Annotated[str, Field(max_length=160, pattern=r"^[^\x00-\x1f]*$")]
 Key = Annotated[str, Field(max_length=64, pattern=r"^[^\x00-\x1f]*$")]
 Convention = Literal["magnitudes", "signed"]
@@ -101,8 +117,8 @@ class Inputs(Model):
         Literal["cogs", "labor", "employer", "occupancy", "utilities", "other"],
         Literal["zero", "elsewhere"],
     ] = {}
-    sales_control: Cents | None = None
-    net_control: Cents | None = None
+    sales_control: Control | None = None
+    net_control: Control | None = None
     attested: bool = False
     net_payouts: bool = False
 
@@ -200,10 +216,6 @@ def aggregate(data: Inputs, source_only: bool = False) -> Totals:
     )
 
 
-def movement(a: str | None, b: str | None) -> str | None:
-    return str(Decimal(a) - Decimal(b)) if a is not None and b is not None else None
-
-
 def compare(new: Totals, old: Totals, lines: list[Line], prior: list[Line]) -> Bridge:
     effects = []
 
@@ -212,6 +224,15 @@ def compare(new: Totals, old: Totals, lines: list[Line], prior: list[Line]) -> B
 
     def growth(k: str) -> str | None:
         return percent(change(k), int(old.amounts.get(k, "0")))
+
+    def points(k: str) -> str | None:
+        # Cross multiply before division so nearby ratios cannot cancel out.
+        s, t = int(new.amounts["net_sales"]), int(old.amounts["net_sales"])
+        if min(s, t) <= 0 or k not in old.amounts:
+            return None
+        with localcontext() as ctx:
+            ctx.prec = 80
+            return percent(int(new.amounts[k]) * t - int(old.amounts[k]) * s, s * t)
 
     current = {x.category for x in lines if x.included}
     previous = {x.category for x in prior if x.included}
@@ -239,19 +260,19 @@ def compare(new: Totals, old: Totals, lines: list[Line], prior: list[Line]) -> B
                 delta=str(change(k)),
                 impact=str(change(k) * direction(k)),
                 growth=growth(k),
-                points=movement(new.shares[k], old.shares.get(k)),
+                points=points(k),
                 presence="New" if k not in previous else "Removed" if k not in current else "",
                 reclassified=k in moved
                 or any(x.included and x.reclassified and x.category == k for x in lines),
             )
         )
     return Bridge(
-        share_changes={k: movement(new.shares[k], old.shares.get(k)) for k in new.shares},
+        share_changes={k: points(k) for k in new.shares},
         changes={k: str(change(k)) for k in new.amounts},
         effects=sorted(effects, key=lambda x: -abs(int(x.impact))),
         delta=str(change("profit")),
         growth=growth("profit"),
-        points=movement(new.margin, old.margin),
+        points=points("profit"),
         sales_delta=str(change("net_sales")),
         sales_growth=growth("net_sales"),
     )

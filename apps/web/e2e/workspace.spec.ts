@@ -16,12 +16,12 @@ async function start(p: Page) {
   await expect(p.getByText("Add your first month")).toBeVisible();
 }
 async function inspect(p: Page, name: string) {
-  for (const width of [1360, 375]) {
+  for (const width of [1360, 768, 375]) {
     await p.setViewportSize({ width, height: 920 });
-    await p.waitForTimeout(350);
-    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
-      width,
-    );
+    await p.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() => p.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(width);
     await p.screenshot({ path: "test-results/" + name + width + ".png" });
   }
 }
@@ -54,11 +54,24 @@ test("forecast to immutable budget, close month and export", async ({
 }) => {
   await start(p);
   await statement(p, "2026-01", "11000");
+  // Lazy decision styles used to split Forecast into two unrelated columns.
+  await link(p, "Decisions").click();
+  await expect(p.getByText("Should I add a shift?")).toBeVisible();
   await link(p, "Forecast").click();
+  await expect(p.getByRole("heading", { name: "Forecast" })).toBeVisible();
+  expect(
+    await p
+      .locator(".workgrid")
+      .evaluate((el) => el.clientWidth / el.parentElement!.clientWidth),
+  ).toBeGreaterThan(0.95);
   await button(p, "Preview forecast").click();
   await expect(p.getByRole("alert")).toContainText("provisional");
   await p.getByText("Use this provisional baseline").click();
-  await save(p, "forecast");
+  await button(p, "Preview forecast").click();
+  await expect(button(p, "Save forecast")).toBeEnabled();
+  await link(p, "Menu").click();
+  await button(p, "Keep editing").click();
+  await button(p, "Save forecast").click();
   await expect(
     p.getByText("$26,400 operating profit", { exact: false }),
   ).toBeVisible();
@@ -112,6 +125,7 @@ test("forecast to immutable budget, close month and export", async ({
     p.getByRole("heading", { name: "Performance · v2" }),
   ).toBeVisible();
   await link(p, "Forecast").click();
+  await p.getByText("Saved versions · 1").click();
   await p.getByRole("link", { name: /Rolling forecast · v1/ }).click();
   await button(p, "Edit or refresh").click();
   await field(p, "As of month").fill("2026-02");
@@ -125,10 +139,102 @@ test("forecast to immutable budget, close month and export", async ({
     p.getByRole("heading", { name: "Rolling forecast · v2" }),
   ).toBeVisible();
 });
-test("supplier invoice changes a recipe and cash alternative", async ({
+async function reviewMonth(p: Page) {
+  await button(p, "Enter manually").click();
+  await field(p, "Statement month").fill("2026-01");
+  await button(p, "Create draft").click();
+  for (const [label, amount, category] of [
+    ["Sales", "20000", "sales"],
+    ["Ingredients", "6000", "cogs"],
+    ["Payroll", "7000", "labor"],
+    ["Rent", "3000", "occupancy"],
+  ]) {
+    await button(p, "Add line").click();
+    await expect(field(p, "Account").last()).toBeFocused();
+    await field(p, "Account").last().fill(label);
+    await field(p, "Amount ($)").last().fill(amount);
+    await field(p, "Category").last().selectOption(category);
+  }
+  for (const f of await p.locator(".coverage select").all())
+    await f.selectOption("zero");
+  await p.getByText("I reviewed all").click();
+  await button(p, "Publish statement").click();
+  await p.getByText("Model a decision").click();
+  await p.getByText("What sales do I need?").click();
+  await field(p, "Decision name").fill("More covers");
+  await field(p, "Volume change (%)").fill("10");
+  for (const label of ["Ingredients", "Payroll", "Rent"])
+    await p
+      .getByRole("combobox", { name: "Cost behavior · " + label, exact: true })
+      .selectOption(label === "Ingredients" ? "volume" : "fixed");
+  await field(p, "Then add ($)").nth(1).fill("500");
+  await p.getByLabel("I confirm").check();
+  await expect(p.locator(".impact")).toHaveText("+$900");
+  await button(p, "Save decision").click();
+  await expect(p.getByText("Add the February 2026 statement")).toBeVisible();
+  const saved = p.url();
+  await link(p, "Forecast").click();
+  await p.getByText("Use this provisional baseline").click();
+  await save(p, "forecast");
+  await link(p, "Create budget").click();
+  await save(p, "budget", "Publish budget");
+  await p.goto(saved);
+  await p.getByText("Add the February 2026 statement").click();
+  await button(p, "Import CSV").click();
+  await expect(field(p, "Statement month")).toHaveValue("2026-02");
+  await p
+    .getByRole("combobox", { name: "Source signs" })
+    .selectOption("magnitudes");
+  await field(p, "CSV file").setInputFiles({
+    name: "statement.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(`label,amount,category
+Sales,21500,sales
+Ingredients,6350,cogs
+Payroll,7650,labor
+Rent,3000,occupancy
+Marketing,200,other
+`),
+  });
+  await button(p, "Review CSV").click();
+  await expect(field(p, "Net sales control ($)")).toBeVisible();
+  for (const f of await p.locator(".coverage select").all())
+    await f.selectOption("zero");
+  await field(p, "Net sales control ($)").fill("21500");
+  await field(p, "Bottom line control ($)").fill("4300");
+  await p.getByText("I reviewed all").click();
+  await button(p, "Publish statement").click();
+  await p.getByText("Review More covers").click();
+  await expect(p.locator(".review-gap")).toContainText("−$600");
+  await expect(
+    p.getByText("Reported profit change from baseline · +$300"),
+  ).toBeVisible();
+  await p.getByLabel("Did you carry").selectOption("Implemented");
+  await button(p, "Save review").click();
+  await expect(p.getByText("Review history")).toBeVisible();
+  await p.getByText("February 2026 · Statement v1").click();
+  await button(p, "Correct statement").click();
+  await button(p, "Start correction").click();
+  await button(p, "Add adjustment").click();
+  await field(p, "Account").last().fill("Rent correction");
+  await field(p, "Amount ($)").last().fill("125");
+  await field(p, "Category").last().selectOption("occupancy");
+  await field(p, "Reason").last().fill("Additional charge");
+  await p.getByText("I reviewed all").click();
+  await button(p, "Publish correction").click();
+  await p.getByText("Review More covers").click();
+  await expect(p.locator(".review-gap")).toContainText("−$725");
+  await p.getByText("Statement v1 · Implemented").click();
+  await expect(p.locator(".review-gap")).toContainText("−$600");
+  await p.reload();
+  await expect(p.locator(".review-gap")).toContainText("−$600");
+}
+
+test("one owner reviews profit, updates menu costs and schedules cash separately", async ({
   page: p,
 }) => {
   await start(p);
+  await reviewMonth(p);
   await link(p, "Menu").click();
   for (const [name, value] of Object.entries({
     Ingredient: "Tomatoes",
@@ -162,6 +268,15 @@ test("supplier invoice changes a recipe and cash alternative", async ({
   await p.getByText("Approve this ingredient price").click();
   await p.getByText("Offer this bill", { exact: false }).click();
   await field(p, "Servings to compare").fill("100");
+  await expect(button(p, "Preview invoice")).toBeDisabled();
+  await p.getByText("I verified this invoice is unpaid").click();
+  await field(p, "Due date").fill("2026-03-16");
+  await expect(button(p, "Preview invoice")).toBeDisabled();
+  await expect(p.getByLabel(/Offer this bill/)).not.toBeChecked();
+  await field(p, "Due date").fill("2026-03-15");
+  await p.getByText("Offer this bill", { exact: false }).click();
+  await p.getByText("I verified this invoice is unpaid").click();
+  await inspect(p, "invoice");
   await save(p, "invoice", "Confirm invoice");
   await expect(
     p.getByText("−$30 at selected volume", { exact: false }),
@@ -206,6 +321,21 @@ test("supplier invoice changes a recipe and cash alternative", async ({
   await save(p, "mix");
   await expect(p.getByText("99 of 119 net portions costed")).toBeVisible();
   await expect(p.getByText(/Incomplete coverage/)).toBeVisible();
-  await button(p, "Sign out").click();
-  await expect(p.getByText("Sample data")).toBeVisible();
+  await link(p, "Overview").click();
+  await expect(p.getByText("$4,175").first()).toBeVisible();
+  await link(p, "Statements").click();
+  await expect(button(p, "New statement")).toBeVisible();
+  await inspect(p, "statements");
+  await link(p, "Settings").click();
+  await expect(field(p, "Restaurant name")).toBeVisible();
+  await inspect(p, "settings");
+  await button(p, "Verify sign-in").click();
+  await expect(p.getByText(/Verified. Choose/)).toBeVisible();
+  const archive = p.waitForEvent("download");
+  await button(p, "Download account ZIP").click();
+  expect(await (await archive).failure()).toBeNull();
+  await button(p, "Review closure").click();
+  await p.getByLabel("Type the restaurant").fill("Grove Kitchen");
+  await button(p, "Permanently close account").click();
+  await expect(p.getByText(/Account closed. Purge requested/)).toBeVisible();
 });

@@ -181,7 +181,7 @@ export function Mix({ p, set, lib }: FormProps<Schema["Mix"]>) {
           label="Sales month"
           type="month"
           value={p.month}
-          on={(month) => set({ ...p, month })}
+          on={(month) => set({ ...p, month, comparable: false })}
         />
       </div>
       <small>
@@ -200,7 +200,7 @@ export function Mix({ p, set, lib }: FormProps<Schema["Mix"]>) {
           refunds: "0",
           discounts: "0",
         }}
-        on={(sales) => set({ ...p, sales })}
+        on={(sales) => set({ ...p, sales, comparable: false })}
       >
         {(s, patch) => (
           <div className="gridform">
@@ -216,6 +216,7 @@ export function Mix({ p, set, lib }: FormProps<Schema["Mix"]>) {
               on={(v) =>
                 set({
                   ...p,
+                  comparable: false,
                   sales: p.sales.map((x) =>
                     x.item === s.item ? { ...x, recipe: v || null } : x,
                   ),
@@ -347,6 +348,13 @@ export function FoodReport({
               Contribution {money(x.change, true)} per serving ·{" "}
               {money(x.period_change, true)} at selected volume
             </strong>
+            {(v.inputs.kind === "invoice" ||
+              v.inputs.kind === "ingredient") && (
+              <small>
+                {v.inputs.portions} servings · The period change uses unrounded
+                costs.
+              </small>
+            )}
             {!x.change && (
               <small>Comparison needs both prices and a complete recipe.</small>
             )}
@@ -372,7 +380,15 @@ export function FoodReport({
         <h3>Contribution by item</h3>
         {Object.entries(r.by_item)
           .sort(([, a], [, b]) =>
-            a === null ? 1 : b === null ? -1 : BigInt(a) > BigInt(b) ? -1 : 1,
+            a === b
+              ? 0
+              : a === null
+                ? 1
+                : b === null
+                  ? -1
+                  : BigInt(a) > BigInt(b)
+                    ? -1
+                    : 1,
           )
           .map(([id, value]) => (
             <div className="spread" key={id}>
@@ -384,7 +400,8 @@ export function FoodReport({
         {r.rows.map((row, i) => (
           <div key={i} className="entry">
             <strong>
-              {row.item} · {row.quantity} portions ·{" "}
+              {v.inputs.kind === "mix" && v.inputs.sales[i]?.day} · {row.item} ·{" "}
+              {row.quantity} portions ·{" "}
               {row.recipe_id
                 ? row.food
                   ? "Costed"

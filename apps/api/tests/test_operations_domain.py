@@ -335,3 +335,97 @@ def test_pdf_concurrency_is_bounded():
     with PDF_SLOT, pytest.raises(Problem) as error:
         extract(b"%PDF-1.7", "invoice", "a.pdf")
     assert error.value.status == 429
+
+
+def test_settlements_and_bills_cannot_be_skipped_while_linked():
+    ref = uuid4()
+    p = MonthlyPlan(kind="forecast", name="Next", as_of="2023-12", basis="cash", provisional=True)
+    sources = {ref: forecast(p, {"2023-12": closed("2023-12", "1000")})}
+    dep = {"month": "2024-01", "forecast": ref, "fee_percent": "0", "delay": 0, "splits": 1}
+    event = {
+        "day": "2024-01-31",
+        "label": "Linked",
+        "amount": "1000",
+        "exceptions": [{"scheduled": "2024-01-31"}],
+    }
+    for link in [
+        {"flow": "payment", "invoice": uuid4()},
+        {"flow": "receipt", "replaces": "2024-01-31"},
+    ]:
+        with pytest.raises(ValueError, match="linked"):
+            schedule(cash(events=[event | link], deposits=[dep]), sources)
+    with pytest.raises(ValueError, match="calendar date"):
+        cash(start="0")
+
+
+def test_opening_tie_and_later_deeper_breach():
+    receipt = {"label": "Settlement", "flow": "receipt", "day": "2024-01-01", "amount": "400000"}
+    payroll = {"label": "Payroll", "flow": "payment", "day": "2024-01-02", "amount": "500000"}
+    tie = schedule(cash(opening="100000", events=[receipt, payroll | {"amount": "400000"}]), {})
+    assert tie.gap_day == date(2024, 1, 1) and tie.low_day == date(2024, 1, 2)
+    late = receipt | {"day": "2024-01-06"}
+    base = cash(opening="600000", reserve="250000", events=[payroll, late])
+    result = schedule(base, {})
+    assert (result.low, result.gap, result.weeks[0].closing) == ("100000", "150000", "500000")
+    moved = schedule(cash(opening="600000", reserve="250000", events=[payroll, receipt]), {})
+    assert moved.weeks[0].closing == "500000" and moved.below is None
+    deeper = schedule(
+        cash(
+            opening="600000",
+            reserve="250000",
+            events=[payroll, late, payroll | {"day": "2024-01-08"}],
+        ),
+        {},
+    )
+    assert (
+        deeper.gap == "250000"
+        and deeper.below == date(2024, 1, 2)
+        and deeper.gap_day == date(2024, 1, 8)
+    )
+
+
+def test_parser_timeout_releases_slot(monkeypatch):
+    import subprocess
+    from pathlib import Path
+
+    from margin.adapters.intake import pdf
+
+    def timed_out(*args, **kwargs):
+        assert kwargs["timeout"] == 5 and kwargs["env"] == {}
+        raise subprocess.TimeoutExpired("parser", 5)
+
+    raw = Path("tests/fixtures/invoice-1.pdf").read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, "run", timed_out)
+        with pytest.raises(Problem) as error:
+            pdf(raw)
+        assert error.value.status == 422
+    assert pdf(raw)[0]["total"] == "52.00"
+
+
+def test_forecast_checks_components_even_when_profit_still_matches():
+    from margin.domain.forecast import actual
+
+    amounts = {
+        "sales": "101000",
+        "discounts": "1000",
+        "net_sales": "100000",
+        "cogs": "30000",
+        "gross": "70000",
+        "labor": "18000",
+        "employer": "1500",
+        "owner": "500",
+        "loaded": "20000",
+        "occupancy": "10000",
+        "other": "4000",
+        "utilities": "1000",
+        "depreciation": "500",
+        "costs": "65500",
+        "profit": "34500",
+    }
+    result = actual(amounts, "2026-01")
+    assert result.profit == "34500" and result.lines["other"] == "5000"
+    for field in ("gross", "discounts", "employer", "costs"):
+        contradictory = amounts | {field: str(int(amounts[field]) + 1)}
+        with pytest.raises(ValueError, match="reconcile"):
+            actual(contradictory, "2026-01")

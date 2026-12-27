@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   type Business,
@@ -8,19 +8,13 @@ import {
   prefix,
   request,
 } from "../../api/client";
-import { Failure, Loading, money, month, useTask } from "../../ui";
+import { Failure, Loading, money, month, percent, useTask } from "../../ui";
 import { ExportFile } from "../Portability";
 import type { Version } from "./form";
 
 function rate(value?: string | null, points = false) {
   if (value == null) return "Unavailable";
-  return (
-    Number(value).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-      signDisplay: points ? "exceptZero" : "auto",
-    }) + (points ? " pp" : "%")
-  );
+  return percent(value, points, points, 2);
 }
 
 function Figures({ o, full }: { o: Schema["Outcome"]; full: boolean }) {
@@ -169,7 +163,12 @@ function Answer({
 }
 
 export function Review({ b, v }: { b: Business; v: Version }) {
-  const [selected, set] = useState("");
+  const [params, navigate] = useSearchParams();
+  const selected = params.get("review");
+  function openReview(review?: string) {
+    // Pin both identifiers. The plan pointer may advance before a reload.
+    navigate({ plan: v.plan_id, version: v.id, ...(review ? { review } : {}) });
+  }
   const q = useQuery({
     queryKey: [b.id, "outcome", v.id, selected],
     refetchOnReconnect: false,
@@ -178,11 +177,19 @@ export function Review({ b, v }: { b: Business; v: Version }) {
         prefix(b) +
           "/outcomes/" +
           v.id +
-          (selected ? "?review=" + selected : ""),
+          (selected ? "?review=" + encodeURIComponent(selected) : ""),
         { signal },
       ),
   });
-  if (q.error) return <Failure error={q.error} retry={q.refetch} />;
+  if (q.error)
+    return (
+      <>
+        <Failure error={q.error} retry={q.refetch} />
+        {selected && (
+          <button onClick={() => openReview()}>View current statement</button>
+        )}
+      </>
+    );
   const page = q.data;
   if (!page || q.isFetching) return <Loading />;
   const o = page.outcome;
@@ -235,7 +242,7 @@ export function Review({ b, v }: { b: Business; v: Version }) {
             </small>
           </div>
           {selected && (
-            <button onClick={() => set("")}>
+            <button onClick={() => openReview()}>
               View current statement · v{page.current_sequence}
             </button>
           )}
@@ -292,7 +299,7 @@ export function Review({ b, v }: { b: Business; v: Version }) {
                   <button
                     className="link"
                     aria-pressed={selected === e.id}
-                    onClick={() => set(e.id)}
+                    onClick={() => openReview(e.id)}
                   >
                     Statement v{e.sequence} · {e.status} ·{" "}
                     {new Date(e.reviewed_at).toLocaleString()}

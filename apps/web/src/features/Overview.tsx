@@ -317,8 +317,10 @@ function Dashboard({
             </strong>
             {delta != null && old ? (
               <span className="difference">
-                <span className={Number(delta) < 0 ? "down pill" : "up pill"}>
-                  {Number(delta) < 0 ? (
+                <span
+                  className={delta.startsWith("-") ? "down pill" : "up pill"}
+                >
+                  {delta.startsWith("-") ? (
                     <ArrowDownRight size={15} />
                   ) : (
                     <ArrowUpRight size={15} />
@@ -390,7 +392,7 @@ function Dashboard({
             ))}
         </div>
         <div className="table-wrap">
-          <table>
+          <table aria-label="Income statement in USD">
             <thead>
               <tr>
                 <th>Category</th>

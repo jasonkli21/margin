@@ -327,7 +327,7 @@ function Saved({ b, v }: { b: Business; v: Version }) {
         </div>
       )}
       <Review key={v.id} b={b} v={v} />
-      <div className="workspace">
+      <div className="decision-layout">
         <div className="stack">
           <section className="card panel stack">
             <h2>{v.mode === "full" ? "Full month" : "Extra staff or shift"}</h2>

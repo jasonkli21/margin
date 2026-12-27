@@ -35,7 +35,7 @@ const intro = {
 function blank(k: Kind, b: Business, lib: Library): Work {
   const day = lib.today,
     month = day.slice(0, 7);
-  const last = lib.published[0];
+  const last = lib.published.find((r) => r.zone === b.zone);
   switch (k) {
     case "forecast":
     case "budget":
@@ -129,8 +129,11 @@ export default function Workspace({ b }: { b: Business }) {
     queryFn: () => read(b, from!),
     enabled: !!from,
   });
-  if (library.error || saved.error || seed.error)
-    return <Failure error={library.error || saved.error || seed.error} />;
+  const failed = [library, saved, seed].find(
+    (query) => query.error && !query.data,
+  );
+  if (failed)
+    return <Failure error={failed.error} retry={() => void failed.refetch()} />;
   if (!library.data || (id && !saved.data) || (from && !seed.data))
     return <Loading />;
   const lib = library.data;
@@ -165,7 +168,7 @@ export default function Workspace({ b }: { b: Business }) {
             {b.name} · USD · {b.zone}
           </div>
         </div>
-        <div className="switcher">
+        <div className="switcher" role="navigation" aria-label="Workspace">
           {tabs.map((k) => (
             <Link
               key={k}
@@ -182,16 +185,18 @@ export default function Workspace({ b }: { b: Business }) {
           <div>
             <h2>{names[kind]}</h2>
             <p>{intro[kind]}</p>
-            <Link className="button" to={url(kind)}>
-              {kind === "cash"
-                ? "New cash schedule"
-                : kind === "mix"
-                  ? "New sales mix"
-                  : "New " + (kind === "tracking" ? "comparison" : kind)}
-            </Link>
+            {(v || seed.data) && (
+              <Link className="button" to={url(kind)}>
+                {kind === "cash"
+                  ? "New cash schedule"
+                  : kind === "mix"
+                    ? "New sales mix"
+                    : "New " + (kind === "tracking" ? "comparison" : kind)}
+              </Link>
+            )}
           </div>
           {records.length > 0 && (
-            <details open={!v || window.innerWidth > 820}>
+            <details open={window.innerWidth > 820}>
               <summary>Saved versions · {records.length}</summary>
               <div className="versions">
                 {records.map((x) => (
@@ -214,6 +219,9 @@ export default function Workspace({ b }: { b: Business }) {
           )}
         </aside>
         <section className="stack">
+          {library.error && (
+            <Failure error={library.error} retry={library.refetch} />
+          )}
           {seed.data && (
             <div className="note">
               Starting from {seed.data.title} · v{seed.data.sequence}

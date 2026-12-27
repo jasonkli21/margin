@@ -33,7 +33,7 @@ async function start(page: Page) {
 async function widths(page: Page, name: string) {
   for (const width of [1360, 375]) {
     await page.setViewportSize({ width, height: 920 });
-    await page.waitForTimeout(350);
+    await page.evaluate(() => document.fonts.ready);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);

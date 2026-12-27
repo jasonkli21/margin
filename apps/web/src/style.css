@@ -876,3 +876,70 @@ fieldset.stack {
     justify-content: center;
   }
 }
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  z-index: 10;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: white;
+}
+.skip:focus {
+  transform: translateY(0);
+}
+button.danger {
+  color: #90351e;
+  border-color: #d9b3a8;
+}
+button.danger:hover {
+  background: #fff3ef;
+  color: #73240f;
+}
+input[inputmode="decimal"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+input:not([type="range"], [type="checkbox"]),
+select {
+  border-color: #939e97;
+}
+input::placeholder {
+  color: #69736d;
+}
+@media (max-width: 780px) {
+  input:not([type="checkbox"]),
+  select {
+    font-size: 16px;
+  }
+  .bar button[aria-label="Sign out"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bar {
+    padding-top: 6px;
+  }
+  nav:has(a[href="/menu"]) a {
+    justify-content: center;
+    border: none;
+    border-radius: 7px;
+    padding: 8px 4px;
+    min-height: 40px;
+  }
+  nav:has(a[href="/menu"]) a.active {
+    background: #eaf1ed;
+    font-weight: 650;
+  }
+  nav:has(a[href="/menu"]) {
+    gap: 4px;
+    padding: 4px 0 8px;
+    height: auto;
+    justify-content: space-between;
+  }
+  nav:has(a[href="/menu"]) svg {
+    display: none;
+  }
+}

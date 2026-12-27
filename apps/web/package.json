@@ -19,7 +19,6 @@
     "lucide-react": "^0.540",
     "@radix-ui/react-dialog": "^1.1",
     "react-hook-form": "^7.57",
-    "zod": "^4.0",
     "recharts": "^3.0",
     "@fontsource-variable/inter": "^5.2"
   },

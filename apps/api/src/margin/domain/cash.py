@@ -9,27 +9,27 @@ from uuid import UUID
 from pydantic import Field
 
 from .forecast import Horizon, Name, Rate, cents
-from .statements import Cents, Model, Month
+from .statements import CalendarDay, Cents, Model, Month
 
 DAY = timedelta(days=1)
 
 
 class ExceptionDate(Model):
-    scheduled: date
-    move_to: date | None = None
+    scheduled: CalendarDay
+    move_to: CalendarDay | None = None
 
 
 class Event(Model):
     label: Name
-    day: date
+    day: CalendarDay
     amount: Cents
     flow: Literal["receipt", "payment"]
     frequency: Literal["once", "weekly", "biweekly", "monthly"] = "once"
-    until: date | None = None
+    until: CalendarDay | None = None
     status: Literal["confirmed", "estimated", "paid"] = "confirmed"
     exceptions: list[ExceptionDate] = Field(default=[], max_length=91)
     invoice: UUID | None = None
-    replaces: date | None = None
+    replaces: CalendarDay | None = None
 
 
 class Deposits(Model):
@@ -43,7 +43,7 @@ class Deposits(Model):
 class Cash(Model):
     kind: Literal["cash"]
     name: Name
-    start: date
+    start: CalendarDay
     opening: Cents
     reserve: Cents
     opening_status: Literal["confirmed", "estimated"]
@@ -54,14 +54,14 @@ class Cash(Model):
 
 class Flow(Model):
     label: str
-    day: date
+    day: CalendarDay
     signed: str
     estimated: bool
     source: UUID | None = None
 
 
 class Balance(Model):
-    day: date
+    day: CalendarDay
     opening: str
     receipts: str
     payments: str
@@ -76,7 +76,7 @@ class Week(Balance):
 
 class Schedule(Model):
     kind: Literal["schedule"] = "schedule"
-    engine: str = "cash-1.0.1"
+    engine: str = "cash-1.0.2"
     flows: list[Flow]
     days: list[Balance]
     weeks: list[Week]
@@ -165,6 +165,10 @@ def schedule(p: Cash, forecasts: dict[UUID, Horizon]) -> Schedule:
     for e in p.events:
         if int(e.amount) <= 0:
             raise ValueError("Enter a positive amount and select receipt or payment.")
+        if (e.invoice or e.replaces) and e.exceptions:
+            raise ValueError(
+                "Change the event date directly for linked bills and settlements. Remove the link to skip one."
+            )
         if e.invoice:
             if (
                 e.invoice in invoices
@@ -253,7 +257,7 @@ def schedule(p: Cash, forecasts: dict[UUID, Horizon]) -> Schedule:
     tight = min(weeks, key=lambda w: int(w.low))
     return Schedule(
         outside=outside,
-        gap_day=(p.start if int(p.opening) < int(tight.low) else tight.low_day) if below else None,
+        gap_day=(p.start if int(p.opening) <= int(tight.low) else tight.low_day) if below else None,
         flows=flows,
         days=days,
         weeks=weeks,

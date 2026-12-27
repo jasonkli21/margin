@@ -90,8 +90,8 @@ function Close({ b, cancel }: { b: Business; cancel: () => void }) {
       <div className="stack">
         <p>
           You will immediately lose access to {b.name}, including all
-          statements, decisions and reviews. This cannot be undone. Download
-          your account first.
+          statements, decisions, forecasts, cash schedules and menu records.
+          This cannot be undone. Download your account first.
         </p>
         <p>
           We aim to purge active data and remove the sign-in identity within
@@ -113,7 +113,7 @@ function Close({ b, cancel }: { b: Business; cancel: () => void }) {
             Cancel
           </button>
           <button
-            className="primary"
+            className="danger"
             disabled={name !== b.name || task.busy}
             onClick={() =>
               task.run(async () => {
@@ -142,9 +142,9 @@ export function Account({ b }: { b: Business }) {
     <section className="card panel stack">
       <h2>Your data</h2>
       <p>
-        Keep a copy of settings, saved drafts, published statements, decisions
-        and reviews. Store this private archive securely. Export and closure
-        require a recent sign-in.
+        Keep a copy of settings, saved drafts, published statements, decisions,
+        reviews and all Forecast and Menu versions. Store this private archive
+        securely. Export and closure require a recent sign-in.
       </p>
       <div className="actions">
         <Verify />
@@ -155,7 +155,9 @@ export function Account({ b }: { b: Business }) {
           <h3>Close account</h3>
           <small>Remove this restaurant and its owner account.</small>
         </div>
-        <button onClick={() => set(true)}>Review closure</button>
+        <button className="danger" onClick={() => set(true)}>
+          Review closure
+        </button>
       </div>
       {open && <Close b={b} cancel={() => set(false)} />}
     </section>

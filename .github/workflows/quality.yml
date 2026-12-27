@@ -33,6 +33,7 @@ jobs:
           make auth > "$RUNNER_TEMP/auth.log" 2>&1 &
           curl --retry 45 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:9099/ >/dev/null
           make test
+          make drill
           make api > "$RUNNER_TEMP/api.log" 2>&1 &
           make web > "$RUNNER_TEMP/web.log" 2>&1 &
           for url in http://127.0.0.1:8000/health http://127.0.0.1:5173; do

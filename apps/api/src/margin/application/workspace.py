@@ -149,18 +149,23 @@ class Workspace(Service):
         selected = {r["month"]: r["revision"] for r in rows if r["revision"] in (pins or [])}
         if len(selected) != len(pins or []):
             raise Problem(404, "Choose one accessible revision per month.")
-        return [
-            Closed(
-                **actual(r["amounts"], r["month"]).model_dump(),
-                revision=r["revision"],
-                sequence=r["sequence"],
-                basis=r["basis"],
-                zone=r["zone"],
-                engine=r["engine"],
-            )
-            for r in rows
-            if selected.get(r["month"], r["revision"]) == r["revision"]
-        ]
+        try:
+            return [
+                Closed(
+                    **actual(r["amounts"], r["month"]).model_dump(),
+                    revision=r["revision"],
+                    sequence=r["sequence"],
+                    basis=r["basis"],
+                    zone=r["zone"],
+                    engine=r["engine"],
+                )
+                for r in rows
+                if selected.get(r["month"], r["revision"]) == r["revision"]
+            ]
+        except (KeyError, TypeError, ValueError):
+            raise Problem(
+                409, "Published results do not reconcile. Check statement history before planning."
+            ) from None
 
     def library(self) -> Library:
         rows = self.db.rows("""SELECT id,title,kind,sequence,created_at,
@@ -369,11 +374,12 @@ class Workspace(Service):
             raise Problem(422, str(exc)) from exc
         if len(result.model_dump_json().encode()) > 2 * 1024 * 1024:
             raise Problem(413, "Use a smaller batch or fewer affected recipes.")
-        code = digest([ref, business.zone, result.model_dump(mode="json")])
+        snapshot = result.model_dump(mode="json")
+        code = digest([ref, business.zone, snapshot])
         if (
             last
             and last[0]["fingerprint"] == fingerprint
-            and last[0]["result"] == result.model_dump(mode="json")
+            and last[0]["result"] == snapshot
             and last[0]["zone"] == business.zone
         ):
             return WorkPreview.model_validate(last[0]).model_copy(update={"duplicate": True})

@@ -72,7 +72,16 @@ def main():
                 ],
             },
         }
-        for kind in ("overview", "previews", "forecast", "cash", "mix", "import"):
+        for kind in (
+            "overview",
+            "insights",
+            "overview_and_insights",
+            "previews",
+            "forecast",
+            "cash",
+            "mix",
+            "import",
+        ):
 
             def measure(item, batch, kind=kind):
                 h, b, a = item
@@ -86,8 +95,13 @@ def main():
                         data={"kind": "mix"},
                         files={"file": ("example.csv", mix)},
                     )
-                elif kind == "overview":
-                    result = c.get(b + "/overview", headers=h)
+                elif kind in ("overview", "insights"):
+                    result = c.get(b + "/" + kind, headers=h)
+                elif kind == "overview_and_insights":
+                    # Same owner's two sequential HTTP reads, excluding rendering.
+                    if c.get(b + "/overview", headers=h).status_code != 200:
+                        raise RuntimeError("Overview failed")
+                    result = c.get(b + "/insights", headers=h)
                 elif kind == "previews":
                     result = c.post(b + "/previews", headers=h, json=a)
                 else:

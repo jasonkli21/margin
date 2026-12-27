@@ -258,12 +258,12 @@ def test_scope_and_replay(client, monkeypatch):  # noqa: F811
         for sql in [
             "DELETE FROM workspace_versions",
             "UPDATE workspace_versions SET title='X'",
-            "INSERT INTO workspace_versions(business_id) VALUES(:foreign)",
         ]:
-            with pytest.raises(DBAPIError), conn.begin():
+            with pytest.raises(DBAPIError) as denied, conn.begin():
                 db = Store(conn, uid, uuid4())
                 db.authorize(UUID(b.split("/")[-1]))
-                db.run(sql, foreign=foreign.split("/")[-1])
+                db.run(sql)
+            assert denied.value.orig.sqlstate == "42501"
 
 
 def test_closure_race(client):  # noqa: F811

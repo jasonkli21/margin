@@ -88,7 +88,8 @@ def replay(path: Path, digest: str, fence: datetime) -> int:
             )
             if not conn.scalar(
                 text("""SELECT EXISTS(SELECT FROM deletion_jobs WHERE business_id=:business_id
-                AND fingerprint=:fingerprint AND receipt=:receipt AND requested_at=:requested_at)"""),
+                AND fingerprint=:fingerprint AND receipt=:receipt AND requested_at=:requested_at
+                AND (finished_at IS NULL OR finished_at=:finished_at))"""),
                 params,
             ):
                 raise ValueError("Conflicting deletion evidence")
@@ -107,12 +108,13 @@ def replay(path: Path, digest: str, fence: datetime) -> int:
                 )
                 if not conn.scalar(text("SELECT finish_deletion(:ticket)"), params):
                     raise ValueError("Replay mismatch")
-            else:
-                conn.execute(
-                    text("""UPDATE deletion_jobs SET finished_at=coalesce(finished_at,now())
-                    WHERE business_id=:business_id AND fingerprint=:fingerprint"""),
-                    params,
-                )
+            # Preserve the independently attested completion time, not the
+            # time of this replay. This also covers backups predating signup.
+            conn.execute(
+                text("""UPDATE deletion_jobs SET finished_at=:finished_at
+                WHERE business_id=:business_id AND fingerprint=:fingerprint"""),
+                params,
+            )
         if conn.scalar(
             text("""SELECT EXISTS(SELECT FROM deletion_jobs j LEFT JOIN businesses b USING(business_id)
             LEFT JOIN users u ON j.fingerprint=encode(sha256(convert_to(u.subject,'UTF8')),'hex')

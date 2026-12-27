@@ -10,7 +10,7 @@ from uuid import UUID
 from pydantic import Field
 
 from .forecast import Closed, Name, Rate, cents
-from .statements import Cents, Model, Month
+from .statements import CalendarDay, Cents, Model, Month
 
 type Quantity = Annotated[str, Field(pattern=r"^[0-9]{1,8}(\.[0-9]{1,6})?$")]
 type Unit = Literal["kg", "g", "lb", "oz", "l", "ml", "each"]
@@ -29,7 +29,7 @@ class Pack(Model):
     ingredient: Name
     product: Name
     supplier: Name
-    effective: date
+    effective: CalendarDay
     packs: Quantity
     size: Quantity
     unit: Unit
@@ -53,7 +53,7 @@ class ComponentUse(Model):
 class Recipe(Model):
     kind: Literal["recipe"]
     name: Name
-    effective: date
+    effective: CalendarDay
     price: Cents
     portions: Quantity
     packaging: Cents = "0"
@@ -100,7 +100,7 @@ class Sale(Model):
     source_id: Name | None = None
     item: Name
     recipe: Name | None = None
-    day: date
+    day: CalendarDay
     quantity: Quantity
     returned: Quantity = "0"
     refunds: Cents = "0"

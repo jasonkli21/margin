@@ -1,6 +1,14 @@
 import type { Schema } from "../../api/client";
 import { Field, Pick, Check, Rows, units, type FormProps } from "./fields";
-export function Invoice({ p, set }: FormProps<Schema["Invoice"]>) {
+export function Invoice({
+  p,
+  set: updateInvoice,
+}: FormProps<Schema["Invoice"]>) {
+  // A changed bill must be offered to Cash again. Serving volume only
+  // affects the comparison, so it can be adjusted independently.
+  function set(next: Schema["Invoice"]) {
+    updateInvoice({ ...next, obligation: false });
+  }
   return (
     <>
       <div className="gridform">
@@ -30,7 +38,7 @@ export function Invoice({ p, set }: FormProps<Schema["Invoice"]>) {
           label="Payment status"
           value={p.status}
           options={{ unpaid: "Unpaid", paid: "Paid" }}
-          on={(status) => set({ ...p, status, obligation: false })}
+          on={(status) => set({ ...p, status })}
         />
       </div>
       <Rows<Schema["Purchase"]>
@@ -130,7 +138,7 @@ export function Invoice({ p, set }: FormProps<Schema["Invoice"]>) {
           label="Servings to compare"
           type="decimal"
           value={p.portions}
-          on={(portions) => set({ ...p, portions })}
+          on={(portions) => updateInvoice({ ...p, portions })}
         />
       </div>
       <small>
@@ -140,7 +148,7 @@ export function Invoice({ p, set }: FormProps<Schema["Invoice"]>) {
       {p.status === "unpaid" && (
         <Check
           value={p.obligation}
-          on={(obligation) => set({ ...p, obligation })}
+          on={(obligation) => updateInvoice({ ...p, obligation })}
         >
           Offer this bill in Cash for explicit inclusion
         </Check>

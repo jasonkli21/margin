@@ -196,11 +196,13 @@ class Service:
 
     def draft(self, id: UUID) -> Draft:
         row = self.draft_row(id)
-        data = self.db.inputs(row)
+        return self._review_draft(row, self.db.inputs(row))
+
+    def _review_draft(self, row: Row, data: Inputs) -> Draft:
         imported = bool(row["source_hash"])
         checked = self.check(data, imported, row["month"])
         return Draft(
-            id=id,
+            id=row["id"],
             expires_at=row["expires_at"],
             month=row["month"],
             version=row["version"],
@@ -343,18 +345,14 @@ class Service:
                 raise Problem(422, "Invalid line origin.")
 
     def edit(self, id: UUID, data: Inputs, tag: str | None, preview: bool = False) -> Draft:
-        current = self.draft(id)
-        match(tag, current.version)
-        self.validate_lines(current.inputs.lines, data.lines, current.imported)
+        # Only the saved provenance is needed here. Rebuilding the prior
+        # preview would read mappings, rules and the correction source twice.
+        row = self.draft_row(id)
+        match(tag, row["version"])
+        imported = bool(row["source_hash"])
+        self.validate_lines(self.db.inputs(row).lines, data.lines, imported)
         if preview:
-            checked = self.check(data, current.imported, current.month)
-            return current.model_copy(
-                update={
-                    "inputs": data,
-                    "review": checked,
-                    "delta": self.difference(data, checked, current.base),
-                }
-            )
+            return self._review_draft(row, data)
         self.db.run(
             """UPDATE drafts SET inputs=cast(:data as jsonb),version=version+1,updated_at=now()
              WHERE business_id=:b AND id=:id""",

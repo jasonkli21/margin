@@ -55,7 +55,7 @@ function Shell() {
   const [failed, setFailed] = useState<unknown>();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
-  const screen = pathname === "/decisions" ? pathname + search : pathname;
+  const screen = pathname + search;
   const task = useTask();
   useEffect(() => {
     let unsubscribe: undefined | (() => void);
@@ -97,6 +97,9 @@ function Shell() {
   const start = () => setAccess(true);
   return (
     <>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
       <header>
         <div className="wrap bar">
           <NavLink to="/" className="brand" aria-label="Margin home">
@@ -112,7 +115,7 @@ function Shell() {
             Margin
           </NavLink>
           {(business || !user) && (
-            <nav>
+            <nav aria-label="Main">
               {[
                 ["/", "Overview", LayoutDashboard],
                 ["/statements", "Statements", Files],
@@ -171,7 +174,7 @@ function Shell() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" id="main" tabIndex={-1}>
         {!user ? (
           <>
             {receipt && (

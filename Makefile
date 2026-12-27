@@ -16,11 +16,11 @@ db:
 migrate:
 	.venv/bin/alembic upgrade head
 auth:
-	pnpm exec firebase emulators:start --project demo-margin --only auth
+	env -u MIGRATION_URL -u MAINTENANCE_URL -u DATABASE_URL pnpm exec firebase emulators:start --project demo-margin --only auth
 api:
 	env -u MIGRATION_URL -u MAINTENANCE_URL .venv/bin/uvicorn margin.http.main:app --port 8000 --no-access-log
 web:
-	pnpm --filter web dev
+	env -u MIGRATION_URL -u MAINTENANCE_URL -u DATABASE_URL pnpm --filter web dev
 contracts:
 	.venv/bin/python scripts/contracts.py
 	pnpm exec openapi-typescript openapi.json -o apps/web/src/api/types.ts --default-non-nullable false
@@ -41,6 +41,9 @@ e2e:
 smoke:
 	bash infra/smoke.sh
 
-.PHONY: migration-check
+.PHONY: drill migration-check
+drill:
+	bash scripts/local-drill.sh
+
 migration-check:
 	.venv/bin/alembic current --check-heads

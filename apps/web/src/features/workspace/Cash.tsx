@@ -161,32 +161,34 @@ export function Cash({ p, set, b, lib }: FormProps<Schema["Cash"]>) {
                 </>
               )}
             </div>
-            <details>
-              <summary>Skip or move dates</summary>
-              <Rows<Schema["ExceptionDate"]>
-                title="Exception"
-                items={e.exceptions ?? []}
-                add={{ scheduled: e.day }}
-                on={(exceptions) => patch({ exceptions })}
-              >
-                {(x, update) => (
-                  <div className="gridform">
-                    <Field
-                      label="Scheduled date"
-                      type="date"
-                      value={x.scheduled}
-                      on={(scheduled) => update({ scheduled })}
-                    />
-                    <Field
-                      label="Move to (blank to skip)"
-                      type="date"
-                      value={x.move_to}
-                      on={(d) => update({ move_to: d || null })}
-                    />
-                  </div>
-                )}
-              </Rows>
-            </details>
+            {((!e.invoice && !e.replaces) || !!e.exceptions?.length) && (
+              <details>
+                <summary>Skip or move dates</summary>
+                <Rows<Schema["ExceptionDate"]>
+                  title="Exception"
+                  items={e.exceptions ?? []}
+                  add={{ scheduled: e.day }}
+                  on={(exceptions) => patch({ exceptions })}
+                >
+                  {(x, update) => (
+                    <div className="gridform">
+                      <Field
+                        label="Scheduled date"
+                        type="date"
+                        value={x.scheduled}
+                        on={(scheduled) => update({ scheduled })}
+                      />
+                      <Field
+                        label="Move to (blank to skip)"
+                        type="date"
+                        value={x.move_to}
+                        on={(d) => update({ move_to: d || null })}
+                      />
+                    </div>
+                  )}
+                </Rows>
+              </details>
+            )}
           </>
         )}
       </Rows>
@@ -331,7 +333,16 @@ export function CashReport({
   p: Schema["Cash"];
   b: Business;
 }) {
-  const [index, choose] = useState(0);
+  const [index, choose] = useState(() =>
+    Math.max(
+      0,
+      r.weeks.findIndex(
+        (w) =>
+          w.day <= (r.gap_day ?? r.low_day) &&
+          w.end >= (r.gap_day ?? r.low_day),
+      ),
+    ),
+  );
   const week = r.weeks[index];
   const base = useQuery({
     queryKey: [b.id, "workspace", p.alternative_to],
@@ -373,7 +384,7 @@ export function CashReport({
         )}
         <Failure error={base.error} />
         {old?.kind === "schedule" && (
-          <details open>
+          <details>
             <summary>
               Base · {base.data?.title} · low {money(old.low)} on {old.low_day}{" "}
               · gap {money(old.gap)}
@@ -391,7 +402,7 @@ export function CashReport({
           </details>
         )}
       </div>
-      <div style={{ height: 180 }} aria-hidden="true">
+      <div style={{ height: 180, overflow: "clip" }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={r.days.map((d) => ({
@@ -418,6 +429,10 @@ export function CashReport({
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <small>
+        Choose a week to see daily movements. The tightest week is selected
+        first.
+      </small>
       <div className="scroll">
         <table aria-label="Weekly cash balances">
           <thead>
@@ -434,7 +449,15 @@ export function CashReport({
             {r.weeks.map((w, i) => (
               <tr key={w.day} className={index === i ? "chosen" : ""}>
                 <th>
-                  <button aria-pressed={i === index} onClick={() => choose(i)}>
+                  <button
+                    aria-pressed={i === index}
+                    onClick={() => {
+                      choose(i);
+                      requestAnimationFrame(() =>
+                        document.getElementById("daily")?.focus(),
+                      );
+                    }}
+                  >
                     {w.day}
                     <br />– {w.end}
                   </button>
@@ -452,7 +475,9 @@ export function CashReport({
           </tbody>
         </table>
       </div>
-      <h3>Week {index + 1} · daily activity</h3>
+      <h3 id="daily" tabIndex={-1}>
+        Week {index + 1} · daily activity
+      </h3>
       {r.days.slice(index * 7, index * 7 + 7).map((d) => (
         <div className="entry" key={d.day}>
           <div className="spread">

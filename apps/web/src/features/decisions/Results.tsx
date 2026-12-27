@@ -74,7 +74,11 @@ export function Result({ preview }: { preview: Preview }) {
       {r.warnings.map((w, i) => (
         <small key={i}>{w}</small>
       ))}
-      <div className="matrix">
+      <div
+        className="matrix"
+        role="table"
+        aria-label="Decision projection in USD"
+      >
         {[
           ["USD", "Actual", "Planned", "Change"],
           [
@@ -101,10 +105,15 @@ export function Result({ preview }: { preview: Preview }) {
             percent(r.margin),
             percent(r.points, true, true),
           ],
-        ].map((row) => (
-          <div key={row[0]}>
+        ].map((row, r) => (
+          <div key={row[0]} role="row">
             {row.map((v, i) => (
-              <span key={i}>{v}</span>
+              <span
+                key={i}
+                role={r === 0 ? "columnheader" : i === 0 ? "rowheader" : "cell"}
+              >
+                {v}
+              </span>
             ))}
           </div>
         ))}

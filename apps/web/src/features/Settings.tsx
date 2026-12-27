@@ -1,8 +1,8 @@
+import { useEditGuard } from "./useEditGuard";
 import { Account } from "./Portability";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { Plus, Trash2 } from "lucide-react";
 import {
   changed,
@@ -15,7 +15,13 @@ import {
 import { categories } from "../api/catalog.json";
 import { Basis, Failure, Loading, useTask } from "../ui";
 
-export function Setup({ b }: { b?: Business }) {
+export function Setup({
+  b,
+  mark,
+}: {
+  b?: Business;
+  mark?: (dirty: boolean) => void;
+}) {
   const [version, setVersion] = useState(b?.version);
   const [basis, set] = useState<Business["basis"]>(b?.basis ?? "unknown");
   const {
@@ -42,6 +48,7 @@ export function Setup({ b }: { b?: Business }) {
       <form
         className="stack"
         onChange={() => {
+          mark?.(true);
           reset(crypto.randomUUID());
           notice(false);
         }}
@@ -57,53 +64,59 @@ export function Setup({ b }: { b?: Business }) {
               },
             );
             if ("business" in result) setVersion(result.business.version);
+            mark?.(false);
             await changed();
             notice(true);
           }),
         )}
       >
-        <label>
-          Restaurant name
-          <input
-            autoComplete="organization"
-            {...register("name", {
-              validate: (v) =>
-                z.string().trim().min(1).max(160).safeParse(v).success,
-            })}
-          />
-        </label>
-        {errors.name && (
-          <div role="alert">Enter a name up to 160 characters.</div>
-        )}
-        <div className="fields">
+        <fieldset className="stack" disabled={task.busy}>
           <label>
-            Time zone
-            <select {...register("zone")}>
-              {Array.from(
-                new Set([
-                  b?.zone || Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  "UTC",
-                  ...Intl.supportedValuesOf("timeZone"),
-                ]),
-              ).map((zone) => (
-                <option key={zone}>{zone}</option>
-              ))}
-            </select>
+            Restaurant name
+            <input
+              autoComplete="organization"
+              {...register("name", {
+                validate: (v) =>
+                  v.trim().length > 0 && Array.from(v.trim()).length <= 160,
+              })}
+            />
           </label>
-          <Basis value={basis} onChange={set} />
-        </div>
-        <Failure error={task.error} />
-        <div className="actions">
-          <button className="primary" disabled={task.busy}>
-            {b ? "Save details" : "Create restaurant"}
-          </button>
-          {saved && <span role="status">Saved</span>}
-        </div>
+          {errors.name && (
+            <div role="alert">Enter a name up to 160 characters.</div>
+          )}
+          <div className="fields">
+            <label>
+              Time zone
+              <select {...register("zone")}>
+                {Array.from(
+                  new Set([
+                    b?.zone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+                    "UTC",
+                    ...Intl.supportedValuesOf("timeZone"),
+                  ]),
+                ).map((zone) => (
+                  <option key={zone}>{zone}</option>
+                ))}
+              </select>
+            </label>
+            <Basis value={basis} onChange={set} />
+          </div>
+          <Failure error={task.error} />
+          <div className="actions">
+            <button className="primary" disabled={task.busy}>
+              {b ? "Save details" : "Create restaurant"}
+            </button>
+            {saved && <span role="status">Saved</span>}
+          </div>
+        </fieldset>
       </form>
     </section>
   );
 }
 export function Settings({ b }: { b: Business }) {
+  const [detailsDirty, markDetails] = useState(false);
+  const [rulesDirty, markRules] = useState(false);
+  const { dialog } = useEditGuard(detailsDirty || rulesDirty, false);
   const rules = useQuery({
     queryKey: [b.id, "rules"],
     queryFn: () => request<Schema["Rules"]>(prefix(b) + "/recurring-rules"),
@@ -112,7 +125,7 @@ export function Settings({ b }: { b: Business }) {
     queryKey: [b.id, "settings"],
     queryFn: () => request<Schema["Settings"]>(prefix(b) + "/settings"),
   });
-  if (rules.error || settings.error)
+  if ((rules.error && !rules.data) || (settings.error && !settings.data))
     return (
       <Failure
         error={rules.error || settings.error}
@@ -122,11 +135,12 @@ export function Settings({ b }: { b: Business }) {
   if (!rules.data || !settings.data) return <Loading />;
   return (
     <>
+      {dialog}
       <h1 className="mb-6">Settings</h1>
+      <Failure error={rules.error || settings.error} />
       <div className="stack">
-        <Setup b={settings.data.business} />
-        <Account b={settings.data.business} />
-        <Rules b={b} rules={rules.data} />
+        <Setup b={settings.data.business} mark={markDetails} />
+        <Rules b={b} rules={rules.data} mark={markRules} />
         <section className="card panel">
           <h2>Saved mappings</h2>
           <p>
@@ -143,6 +157,7 @@ export function Settings({ b }: { b: Business }) {
             </div>
           ))}
         </section>
+        <Account b={settings.data.business} />
       </div>
     </>
   );
@@ -176,21 +191,36 @@ export function dollars(cents?: string | null) {
     (cents.startsWith("-") ? "-" : "") + raw.slice(0, -2) + "." + raw.slice(-2)
   );
 }
-export function cents(text: string) {
+export function cents(text: string, control = false) {
   if (!text.trim()) return null;
-  if (!/^-?\d{1,13}(\.\d{0,2})?$/.test(text))
+  if (
+    !/^-?\d{1,17}(\.\d{0,2})?$/.test(text) ||
+    (!control && text.replace("-", "").split(".")[0].length > 13)
+  )
     throw Error(
       "Enter USD amounts with up to two decimal places, without separators.",
     );
   const [whole, part = ""] = text.split(".");
   return String(BigInt(whole + part.padEnd(2, "0")));
 }
-function Rules({ rules, b }: { rules: Schema["Rules"]; b: Business }) {
+function Rules({
+  rules,
+  b,
+  mark,
+}: {
+  rules: Schema["Rules"];
+  b: Business;
+  mark: (dirty: boolean) => void;
+}) {
   const [version, setVersion] = useState(rules.version);
-  const [rows, set] = useState(
+  const [rows, update] = useState(
     rules.items.map((x) => ({ ...x, cents: dollars(x.cents) })),
   );
   const task = useTask();
+  function set(next: typeof rows) {
+    mark(true);
+    update(next);
+  }
   return (
     <fieldset disabled={task.busy} className="card panel stack">
       <h2>Recurring suggestions</h2>
@@ -295,7 +325,10 @@ function Rules({ rules, b }: { rules: Schema["Rules"]; b: Business }) {
                 },
               );
               setVersion(saved.version);
-              set(saved.items.map((x) => ({ ...x, cents: dollars(x.cents) })));
+              mark(false);
+              update(
+                saved.items.map((x) => ({ ...x, cents: dollars(x.cents) })),
+              );
               await changed();
             })
           }

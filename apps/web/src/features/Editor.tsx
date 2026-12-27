@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEditGuard } from "./useEditGuard";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
@@ -32,8 +33,8 @@ type Form = ReturnType<typeof formOf>;
 function serialize(form: Form): Inputs {
   return {
     ...form,
-    sales_control: cents(form.sales_control),
-    net_control: cents(form.net_control),
+    sales_control: cents(form.sales_control, true),
+    net_control: cents(form.net_control, true),
     lines: form.lines.map((x) => ({ ...x, source: cents(x.source) })),
     coverage: Object.fromEntries(
       Object.entries(form.coverage || {}).filter(
@@ -50,6 +51,7 @@ export function Editor({ b }: { b: Business }) {
     queryKey: [b.id, "draft", id],
     queryFn: () => request<Draft>(path),
     gcTime: 0,
+    refetchOnReconnect: false,
   });
   if (q.error) return <Failure error={q.error} retry={q.refetch} />;
   if (!q.data) return <Loading />;
@@ -68,9 +70,11 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
       ? "Already uploaded. Your existing draft is unchanged."
       : "",
   );
+  const newAccount = useRef<number | null>(null);
   const [page, go] = useState(0);
   const task = useTask();
   const navigate = useNavigate();
+  const { done, dialog } = useEditGuard(dirty, task.busy);
   const result = preview?.review;
   const { imported, version } = draft;
   function change(p: Partial<Form>) {
@@ -83,6 +87,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
     }
     set(next);
     mark(true);
+    fail(undefined);
     notify("");
     update(null);
     reset(crypto.randomUUID());
@@ -103,17 +108,6 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
   }
   useEffect(() => {
     if (!dirty) return;
-    const guard = (event: MouseEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest("header a,header button") &&
-        !confirm("Leave without saving these changes?")
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    document.addEventListener("click", guard, true);
     const controller = new AbortController();
     const id = setTimeout(async () => {
       try {
@@ -131,16 +125,9 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
         if (!controller.signal.aborted) fail(e);
       }
     }, 300);
-    const prevent = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = true;
-    };
-    window.addEventListener("beforeunload", prevent);
     return () => {
-      document.removeEventListener("click", guard, true);
       clearTimeout(id);
       controller.abort();
-      window.removeEventListener("beforeunload", prevent);
     };
   }, [dirty, form, version, path]);
   async function save(renew = false) {
@@ -159,6 +146,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
     return saved;
   }
   function finish(url: string) {
+    done.current = true;
     cache.removeQueries({ queryKey: [path.split("/")[2], "periods"] });
     navigate(url, { replace: true });
   }
@@ -181,6 +169,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
   }
   return (
     <fieldset disabled={task.busy} className="stack">
+      {dialog}
       <div className="heading">
         <div>
           <h1>{month(draft.month)}</h1>
@@ -280,7 +269,14 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
           const i = start + index;
           const csv = x.origin === "csv";
           return (
-            <div className="entry" tabIndex={-1} id={"row" + i} key={i}>
+            <div
+              className="entry"
+              role="group"
+              aria-label={"Account row " + (i + 1)}
+              tabIndex={-1}
+              id={"row" + i}
+              key={i}
+            >
               <div className="rowhead">
                 <b>
                   {i + 1} · {csv ? "CSV row " + x.row : x.origin}
@@ -334,6 +330,12 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
                   <input
                     maxLength={160}
                     readOnly={csv}
+                    ref={(input) => {
+                      if (input && newAccount.current === i) {
+                        newAccount.current = null;
+                        input.focus();
+                      }
+                    }}
                     placeholder="Account name"
                     value={x.label}
                     onChange={(e) => edit(i, { label: e.target.value })}
@@ -438,6 +440,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
             disabled={form.lines.length >= 2200}
             onClick={() => {
               go(Math.floor(form.lines.length / 40));
+              newAccount.current = form.lines.length;
               change({
                 lines: [
                   ...form.lines,
@@ -605,7 +608,7 @@ function Edit({ initial, path }: { initial: Draft; path: string }) {
         </div>
         <div className="spread">
           <button
-            className="plain"
+            className="danger plain"
             onClick={() => {
               if (
                 confirm(

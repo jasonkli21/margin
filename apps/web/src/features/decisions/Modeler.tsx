@@ -1,5 +1,6 @@
+import { useEditGuard } from "../useEditGuard";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   prefix,
   request,
@@ -8,7 +9,7 @@ import {
   ApiError,
 } from "../../api/client";
 import { categories } from "../../api/catalog.json";
-import { Modal, money, shift } from "../../ui";
+import { money, shift } from "../../ui";
 import {
   type Base,
   type Bill,
@@ -285,28 +286,8 @@ export function Modeler({
   const receipt = useRef<{ payload: string; key: string } | undefined>(
     undefined,
   );
-  const done = useRef(false);
   const navigate = useNavigate();
-  const blocker = useBlocker(() => dirty && !done.current);
-  useEffect(() => {
-    function leave(e: BeforeUnloadEvent) {
-      if (dirty && !done.current) e.preventDefault();
-    }
-    function signOut(e: Event) {
-      if (
-        busy ||
-        (dirty &&
-          !window.confirm("Discard unsaved decision edits and sign out?"))
-      )
-        e.preventDefault();
-    }
-    window.addEventListener("before-sign-out", signOut);
-    window.addEventListener("beforeunload", leave);
-    return () => {
-      window.removeEventListener("beforeunload", leave);
-      window.removeEventListener("before-sign-out", signOut);
-    };
-  }, [dirty, busy]);
+  const { done, dialog } = useEditGuard(dirty, busy);
   useEffect(() => {
     if (error) errorBox.current?.focus();
   }, [error]);
@@ -424,7 +405,7 @@ export function Modeler({
             preview={calendarError ? undefined : p}
           />
         )}
-        <div className="workspace">
+        <div className="decision-layout">
           <div className="stack">
             <section className="card panel stack">
               <div className="duo">
@@ -670,17 +651,7 @@ export function Modeler({
           </div>
         </div>
       </fieldset>
-      {blocker.state === "blocked" && (
-        <Modal title="Leave this decision?" close={() => blocker.reset()}>
-          <p>Your unsaved edits will be lost.</p>
-          <div className="actions">
-            <button onClick={() => blocker.reset()}>Keep editing</button>
-            <button disabled={busy} onClick={() => blocker.proceed()}>
-              Discard edits
-            </button>
-          </div>
-        </Modal>
-      )}
+      {dialog}
     </>
   );
 }

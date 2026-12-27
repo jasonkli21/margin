@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate } from "react-router-dom";
+import { useEditGuard } from "../useEditGuard";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   changed,
@@ -8,7 +9,7 @@ import {
   type Business,
   type Schema,
 } from "../../api/client";
-import { Failure, Modal, useTask, money } from "../../ui";
+import { Failure, useTask, money } from "../../ui";
 import { ExportFile } from "../Portability";
 import { Monthly, MonthlyReport } from "./Monthly";
 import { Compare, Tracking } from "./Compare";
@@ -48,32 +49,28 @@ export function Editor({
   const [evidence, inspect] = useState<Schema["Extraction"]>();
   const [key, resetKey] = useState(() => crypto.randomUUID());
   const task = useTask();
-  const done = useRef(false);
   const navigate = useNavigate();
   const [accepted, accept] = useState(false);
+  const [verifiedPayment, verifyPayment] = useState(false);
   const prior = useQuery({
     queryKey: [b.id, "workspace", review?.previous_id],
     queryFn: () => read(b, review!.previous_id!),
     enabled: !!review?.previous_id && !locked,
   });
   const dirty = !locked && (initial !== p || queue.length > 0);
-  const blocker = useBlocker(() => dirty && !done.current);
-  useEffect(() => {
-    function warn(e: Event) {
-      if (dirty && !done.current) e.preventDefault();
-    }
-    function signout(e: Event) {
-      if (dirty && !window.confirm("Discard unsaved changes and sign out?"))
-        e.preventDefault();
-    }
-    window.addEventListener("beforeunload", warn);
-    window.addEventListener("before-sign-out", signout);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      window.removeEventListener("before-sign-out", signout);
-    };
-  }, [dirty]);
+  const { done, dialog } = useEditGuard(dirty, task.busy);
   function set(value: Work) {
+    if (
+      value.kind === "invoice" &&
+      p.kind === "invoice" &&
+      (p.status !== value.status ||
+        p.number !== value.number ||
+        p.supplier !== value.supplier ||
+        p.total !== value.total ||
+        p.issued !== value.issued ||
+        p.due !== value.due)
+    )
+      verifyPayment(false);
     accept(false);
     edit(value);
     show(undefined);
@@ -101,6 +98,12 @@ export function Editor({
         x.basis === (r.basis ?? r.revisions[0]?.basis),
     );
   const title = kind === "tracking" ? "comparison" : kind;
+  const replacedBill =
+    p.kind === "cash" &&
+    p.events.some(
+      (e) =>
+        e.invoice && lib.versions.some((x) => x.id === e.invoice && !x.current),
+    );
   const newer = lib.versions.some(
     (x) =>
       !x.current &&
@@ -126,16 +129,17 @@ export function Editor({
       const result = review.duplicate
         ? review
         : await confirmVersion(b, review, key);
-      done.current = true;
       await changed();
       if (queue.length) {
         resetKey(crypto.randomUUID());
         inspect(undefined);
         show(undefined);
+        verifyPayment(false);
         edit(initial);
         done.current = false;
         return;
       }
+      done.current = true;
       show(result);
       lock(true);
       navigate(url(kind, result.id));
@@ -168,14 +172,7 @@ export function Editor({
   }
   return (
     <>
-      {blocker.state === "blocked" && (
-        <Modal title="Discard unsaved changes?" close={() => blocker.reset()}>
-          <div className="actions">
-            <button onClick={() => blocker.reset()}>Keep editing</button>
-            <button onClick={() => blocker.proceed()}>Discard and leave</button>
-          </div>
-        </Modal>
-      )}
+      {dialog}
       <datalist id="ingredients">
         {lib.versions
           .filter((x) => x.current && x.kind === "ingredient")
@@ -192,13 +189,23 @@ export function Editor({
             <ExportFile b={b} scope="workspace" versions={[v.id]} />
           </div>
           <small>
-            Frozen · {v.zone} · {v.result.engine}
+            Saved snapshot · {v.zone} · {v.result.engine}
+            {lib.versions.some((x) => x.id === v.id && !x.current) &&
+              " · Earlier version"}
           </small>
-          {newer && (
-            <div className="note">
-              A newer source version is available. This result keeps the
-              selected version.
+          {replacedBill ? (
+            <div className="note" role="status">
+              A linked invoice has changed. These balances include the earlier
+              bill. Edit the schedule, remove that event and check the latest
+              payment status before relying on it.
             </div>
+          ) : (
+            newer && (
+              <div className="note">
+                A newer source version is available. This result keeps the
+                selected version.
+              </div>
+            )
           )}
           {updatedPrices && (
             <Link className="sourceLink" to={url("recipe")}>
@@ -218,6 +225,7 @@ export function Editor({
           )}
           <div className="actions">
             <button
+              className="primary"
               onClick={() => {
                 if ((p.kind === "forecast" || p.kind === "budget") && stale) {
                   set({
@@ -302,6 +310,7 @@ export function Editor({
                       !window.confirm("Replace current inputs with this file?")
                     )
                       return;
+                    verifyPayment(false);
                     inspect(x);
                     set(convert((x.invoice ?? x.mix)!));
                     load(queue.filter((y) => y !== x));
@@ -351,9 +360,20 @@ export function Editor({
           ) : p.kind === "mix" ? (
             <Mix {...props} p={p} />
           ) : null}
+          {!locked && p.kind === "invoice" && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={verifiedPayment}
+                onChange={(e) => verifyPayment(e.target.checked)}
+              />
+              I verified this invoice is {p.status}
+            </label>
+          )}
           {!locked && (
             <div className="actions">
               <button
+                disabled={p.kind === "invoice" && !verifiedPayment}
                 className="primary"
                 onClick={() =>
                   task.run(async () => {
@@ -368,6 +388,7 @@ export function Editor({
               </button>
               <button
                 onClick={() => {
+                  verifyPayment(false);
                   set(initial);
                   inspect(undefined);
                   lock(!!v);
@@ -382,7 +403,7 @@ export function Editor({
       </details>
       <Failure error={task.error} />
       {review && r && (
-        <div className="card panel stack" key={review.preview_hash}>
+        <div className="card panel stack work-result" key={review.preview_hash}>
           {!locked && (
             <div className="note" role="status">
               {review.duplicate
@@ -425,8 +446,10 @@ export function Editor({
               )}
             </>
           )}
-          {r.kind === "monthly" ? (
-            <MonthlyReport r={r} />
+          {r.kind === "monthly" &&
+          (review.inputs.kind === "forecast" ||
+            review.inputs.kind === "budget") ? (
+            <MonthlyReport r={r} plan={review.inputs} />
           ) : r.kind === "tracking" ? (
             <Tracking r={r} />
           ) : r.kind === "schedule" && review.inputs.kind === "cash" ? (

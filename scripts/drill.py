@@ -1,4 +1,4 @@
-"""Synthetic-only restore rehearsal. Use two new, dedicated databases in a demo container."""
+"""Synthetic-only restore rehearsal. Use three new, dedicated databases in a demo container."""
 
 import hashlib
 import json
@@ -19,9 +19,10 @@ from recovery import capture, replay
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
-from test_api import SETUP, create, headers
-from test_outcomes import fixture, target
-from test_workspace import CASH, save
+from test_api import SETUP, headers
+from test_api import owner as restaurant
+from test_owner_cycle import seed_restaurant
+from test_workspace import checked
 
 
 def docker(*args, raw=None):
@@ -31,18 +32,6 @@ def docker(*args, raw=None):
         stdout=subprocess.PIPE,
         check=True,
     ).stdout
-
-
-def seed(c):
-    uid, h, url, v = fixture(c)
-    rid = target(c, h, url)
-    answer = {"version_id": v["id"], "revision_id": rid, "status": "Implemented"}
-    assert c.post(url + "/reviews", headers=headers(h), json=answer).status_code == 200
-    create(c, h, url, "2026-03")
-    cash = save(c, h, url, CASH)
-    save(c, h, url, CASH | {"reserve": "0"})
-    v["cash"] = cash["id"]
-    return uid, h, url, v
 
 
 def run(folder):
@@ -61,17 +50,12 @@ def run(folder):
         assert not conn.scalar(text("SELECT count(*) FROM businesses"))
         assert not conn.scalar(text("SELECT count(*) FROM deletion_jobs"))
     with TestClient(app) as c:
-        uid, h, url, _ = seed(c)
-        _, other, control, version = seed(c)
-        paths = [
-            "/overview",
-            "/plans/" + version["plan_id"],
-            "/outcomes/" + version["id"],
-            "/settings",
-            "/workspace",
-            "/workspace/" + version["cash"],
-        ]
-        expected = [c.get(control + path, headers=other).json() for path in paths]
+        uid, h, url = restaurant(c)
+        seed_restaurant(c, uid, h, url)
+        control_uid, other, control = restaurant(c)
+        paths = seed_restaurant(c, control_uid, other, control)
+        versions = sum(path.startswith("/workspace/") for path in paths)
+        expected = [checked(c.get(control + path, headers=other)) for path in paths]
         snapshot = perf_counter()
         backup = docker("pg_dump", "-Fc", "-U", "postgres", "phase3fresh")
         assert (
@@ -117,7 +101,7 @@ def run(folder):
     with create_engine(
         os.environ["MIGRATION_URL"], hide_parameters=True, poolclass=NullPool
     ).connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM workspace_versions")) == 2
+        assert conn.scalar(text("SELECT count(*) FROM workspace_versions")) == versions
         assert not conn.scalar(
             text("SELECT count(*) FROM workspace_versions WHERE business_id=:b"),
             {"b": url.split("/")[-1]},
@@ -154,9 +138,14 @@ def run(folder):
     assert replay(path, digest, fence) == 1
     with pytest.raises(ValueError, match="Conflicting"):
         altered([jobs[0] | {"receipt": str(uuid4())}])
+    with pytest.raises(ValueError, match="Conflicting"):
+        altered([jobs[0] | {"finished_at": jobs[0]["requested_at"]}])
     assert replay(path, digest, fence) == 1
     restored = create_engine(os.environ["MIGRATION_URL"], hide_parameters=True)
     with restored.connect() as conn:
+        assert conn.scalar(text("SELECT finished_at FROM deletion_jobs")) == datetime.fromisoformat(
+            jobs[0]["finished_at"]
+        )
         for table in conn.execute(
             text("""SELECT table_name FROM information_schema.columns
           WHERE table_schema='public' AND column_name='business_id' AND table_name<>'deletion_jobs'""")

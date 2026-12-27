@@ -156,3 +156,83 @@
     align-items: stretch;
   }
 }
+
+.workspace .work-result > h2:first-of-type {
+  font-size: clamp(20px, 2vw, 26px);
+  letter-spacing: -0.035em;
+}
+.workspace .work-result > p {
+  margin: 0;
+}
+.workspace .work-result > h2 + small {
+  margin-top: -8px;
+}
+.workspace .scroll {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.workspace tbody tr:last-child > * {
+  border-bottom: none;
+}
+.workspace tbody tr:hover {
+  background: #f7f8f6;
+}
+.workspace .scroll tr > th:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  border-right: 1px solid var(--line);
+  max-width: 16rem;
+  white-space: normal;
+  min-width: 7rem;
+}
+.workspace .scroll thead tr > th:first-child,
+.workspace .scroll .chosen th:first-child {
+  background: #f4f6f3;
+}
+.workspace th button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.workspace #daily {
+  scroll-margin: 32px;
+}
+@media (max-width: 820px) {
+  .workspace .switcher {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    text-align: center;
+  }
+  .workspace .switcher a {
+    padding: 10px 2px;
+  }
+  .workspace .heading {
+    gap: 12px;
+  }
+  .workspace aside h2 {
+    display: none;
+  }
+  .workspace aside p {
+    margin: 0;
+  }
+  .workgrid.saved aside {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .workgrid.saved aside details:not([open]) summary {
+    text-align: center;
+  }
+  .workspace .scroll tr > th:first-child {
+    max-width: 9rem;
+  }
+  .workspace
+    .scroll
+    table[aria-label="Budget overrides in dollars"]
+    th:first-child {
+    min-width: 6rem;
+  }
+  .workspace .scroll th,
+  .workspace .scroll td {
+    padding: 9px 7px;
+  }
+}

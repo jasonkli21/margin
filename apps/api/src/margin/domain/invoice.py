@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal as D
 from typing import Literal
 
@@ -6,7 +5,7 @@ from pydantic import Field
 
 from .forecast import Name, Rate, cents
 from .menu import Pack, Quantity, Unit
-from .statements import Cents, Model
+from .statements import CalendarDay, Cents, Model
 
 
 class Purchase(Model):
@@ -25,8 +24,8 @@ class Invoice(Model):
     kind: Literal["invoice"]
     supplier: Name
     number: Name
-    issued: date
-    due: date | None = None
+    issued: CalendarDay
+    due: CalendarDay | None = None
     status: Literal["paid", "unpaid"]
     obligation: bool = False
     tax: Cents | None

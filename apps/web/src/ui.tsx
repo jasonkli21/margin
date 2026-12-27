@@ -14,14 +14,19 @@ export function money(value: string | null | undefined, sign = false) {
     (frac === "00" ? "" : "." + frac)
   );
 }
-export function percent(value: string | null, points = false, signed = false) {
+export function percent(
+  value: string | null,
+  points = false,
+  signed = false,
+  precision = 1,
+) {
   if (value == null) return "—";
   return (
-    Number(value).toLocaleString("en-US", {
-      maximumFractionDigits: 1,
-      minimumFractionDigits: 1,
+    new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: precision,
+      minimumFractionDigits: precision,
       signDisplay: signed ? "exceptZero" : "auto",
-    }) + (points ? " pp" : "%")
+    }).format(value as Intl.StringNumericLiteral) + (points ? " pp" : "%")
   );
 }
 export function month(value: string, short = false) {
@@ -64,7 +69,11 @@ export function Failure({
           Reload saved version
         </button>
       ) : (
-        retry && <button onClick={retry}>Try again</button>
+        retry && (
+          <button type="button" onClick={retry}>
+            Try again
+          </button>
+        )
       )}
     </div>
   );
@@ -78,6 +87,7 @@ export function Modal({
   close: () => void;
   children: ReactNode;
 }) {
+  const [trigger] = useState(() => document.activeElement);
   return (
     <Dialog.Root
       open
@@ -87,7 +97,16 @@ export function Modal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="modal" aria-describedby={undefined}>
+        <Dialog.Content
+          className="modal"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (trigger instanceof HTMLElement && trigger.isConnected) {
+              event.preventDefault();
+              trigger.focus();
+            }
+          }}
+        >
           <div className="spread">
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close aria-label="Close" className="plain">

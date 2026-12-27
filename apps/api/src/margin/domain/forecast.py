@@ -64,7 +64,13 @@ def actual(amounts: dict[str, str], month: str) -> MonthResult:
         other=str(int(amounts["other"]) + int(amounts["utilities"])),
     )
     result = period(month, lines)
-    if result.profit != amounts["profit"]:
+    if (
+        result.profit != amounts["profit"]
+        or result.gross != amounts["gross"]
+        or int(amounts["net_sales"]) != int(amounts["sales"]) - int(amounts["discounts"])
+        or int(amounts["loaded"]) != sum(int(amounts[k]) for k in ("labor", "employer", "owner"))
+        or int(amounts["costs"]) != int(lines["sales"]) - int(result.profit)
+    ):
         raise ValueError("Published categories do not reconcile.")
     return result
 

@@ -1,5 +1,6 @@
 """Wide tables for analysis followed by all frozen assumptions and source references."""
 
+import re
 from decimal import Decimal
 from typing import Any, Protocol
 
@@ -8,6 +9,31 @@ from margin.domain.forecast import GROUPS, Horizon, Tracking
 from margin.domain.menu import Dish, MixReport, Repriced
 
 from .workspace import WorkPreview
+
+# Keys of numeric fields that can be negative in a frozen workspace.
+SIGNED_FIELDS = frozenset(GROUPS) | {
+    "amount",
+    "monthly_growth",
+    "profit",
+    "gross",
+    "margin",
+    "points",
+    "gap",
+    "opening",
+    "closing",
+    "low",
+    "signed",
+    "change",
+    "period_change",
+    "contribution",
+    "difference",
+    "net",
+    "revenue",
+    "food",
+    "impact",
+    "quantity",
+    "packaging",
+}
 
 
 class Writer(Protocol):
@@ -109,7 +135,12 @@ def workspace_csv(out: Writer, v: WorkPreview) -> None:
             for n, child in enumerate(value):
                 write(f"{path}[{n}]", child)
         else:
-            # All free text goes through the same spreadsheet formula guard as statement exports.
+            # Pass free text through the sheet's formula guard. Numeric
+            # fields need to remain summable even when they start with "-".
+            if isinstance(value, str) and value.startswith("-"):
+                numeric = path.rsplit(".", 1)[-1] in SIGNED_FIELDS or ".by_item." in path
+                if numeric and re.fullmatch(r"-[0-9]+(?:\.[0-9]+)?(?:E[+-]?[0-9]+)?", value):
+                    value = Decimal(value)
             out.row(path, value)
 
     write(v.inputs.kind, v.model_dump(mode="json"))

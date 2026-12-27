@@ -134,7 +134,7 @@ def statement(report: Report) -> bytes:
     out.row("Summary", "Measure", "Source cents", "After adjustments cents")
     for k, value in sorted(report.totals.amounts.items()):
         out.row("Total", k, int(report.source.amounts[k]), int(value))
-    for k, v in data.coverage.items():
+    for k, v in sorted(data.coverage.items()):
         out.row("Coverage", k, v)
     out.row("Source control (cents)", "Net sales", "Net result")
     out.row(
@@ -325,6 +325,8 @@ class Reports(Outcomes):
                     if table == "businesses"
                     else "id,version"
                     if table == "recurring_rules"
+                    else "parent_id,position"
+                    if table in ("draft_lines", "statement_lines")
                     else "ordinal"
                     if table == "workspace_versions"
                     else "id"

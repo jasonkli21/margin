@@ -4,7 +4,7 @@ test("overview at desktop and phone widths", async ({ page }) => {
   await expect(page.getByText("$17,500").first()).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.waitForTimeout(600);
+    await page.evaluate(() => document.fonts.ready);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
@@ -46,6 +46,9 @@ test("sample to manual entry, import, bridge, correction and sign-out", async ({
   await button("Create restaurant").click();
   await expect(page.getByText("Add your first month")).toBeVisible();
   await expect(page.getByText("$17,500")).toHaveCount(0);
+  await button("Enter manually").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(button("Enter manually")).toBeFocused();
   await button("Enter manually").click();
   await field("Statement month").fill("2026-01");
   await button("Create draft").click();
@@ -58,6 +61,9 @@ test("sample to manual entry, import, bridge, correction and sign-out", async ({
     await field("Amount ($)").nth(i).fill(amount);
     await field("Category").nth(i).selectOption(category);
   }
+  await page.goBack();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(field("Amount ($)").nth(1)).toHaveValue("1200");
   await coverage();
   await attest();
   await button("Save draft").click();
@@ -178,4 +184,45 @@ test("a settings refresh preserves unsaved edits and the original version", asyn
   await expect(page.getByLabel("Restaurant name")).toHaveValue(
     "New saved name",
   );
+});
+
+test("settings survive an outage and clear on lost authorization", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const label of ["Start my restaurant", "Continue locally"])
+    await page.getByText(label).click();
+  const name = page.getByLabel("Restaurant name");
+  await name.fill("Winter Garden");
+  await page.getByText("Create restaurant").click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await name.fill("Unsaved winter details");
+  await page.goBack();
+  await page.getByText("Keep editing").click();
+  const save = page.getByRole("button", { name: "Save details" });
+  async function failOnce(status: number) {
+    await page.route(
+      "**/settings",
+      (route) =>
+        route.request().method() === "PATCH"
+          ? route.fulfill({ status, json: { message: "Sign-in check failed" } })
+          : route.continue(),
+      { times: 1 },
+    );
+    await save.click();
+  }
+  await failOnce(503);
+  await expect(page.getByRole("alert")).toContainText("Sign-in check failed");
+  await expect(name).toHaveValue("Unsaved winter details");
+  await save.click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await name.fill("Private edit");
+  await failOnce(401);
+  await expect(page.getByRole("dialog")).toContainText("Session expired");
+  await expect(name).toHaveCount(0);
+  await page.getByText("Continue locally").click();
+  await expect(name).toHaveValue("");
+  await expect(
+    page.getByText(/Private edit|Unsaved winter details/),
+  ).toHaveCount(0);
 });

@@ -35,7 +35,7 @@ def firebase() -> dict[str, str]:
             raise ValueError("Invalid Firebase deployment configuration")
         cred = credentials.ApplicationDefault()
         cred.get_credential()
-    firebase_admin.initialize_app(cred, options={"projectId": project})
+    firebase_admin.initialize_app(cred, options={"projectId": project, "httpTimeout": 8})
     return {
         "projectId": project,
         "apiKey": key,
@@ -60,15 +60,30 @@ def verify(header: str, sensitive: bool = False) -> str:
         if not header.startswith("Bearer ") or len(header) > 8192:
             raise ValueError
         claims = auth.verify_id_token(header[7:], check_revoked=True)
-        uid = str(claims["uid"])
+        uid = claims["uid"]
         if (
-            not uid
+            not isinstance(uid, str)
+            or not uid
+            or "\x00" in uid
             or len(uid) > 128
             or (not local() and claims["firebase"]["sign_in_provider"] != "google.com")
         ):
             raise ValueError
-    except Exception as exc:
-        raise Problem(401, "Session expired. Sign in again.") from exc
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        auth.InvalidIdTokenError,
+        auth.UserDisabledError,
+        auth.UserNotFoundError,
+    ):
+        raise Problem(401, "Session expired. Sign in again.") from None
+    except (firebase_admin.exceptions.FirebaseError, OSError):
+        # A provider outage is not evidence of an expired identity. Deny this
+        # request without making the browser discard the owner's local edits.
+        raise Problem(
+            503, "Cannot verify sign-in right now. Keep this tab open and retry."
+        ) from None
     if sensitive:
         recent(claims.get("auth_time"))
     with _lock:

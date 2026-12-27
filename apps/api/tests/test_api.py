@@ -461,3 +461,77 @@ def test_bounded_errors(client):
         json={"month": "2026-01", "inputs": DATA | {"coverage": {key: "zero"}}},
     )
     assert result.status_code == 422 and "do-not-echo" not in result.text
+
+
+def test_auth_outage_is_retryable_without_database_checkout(client, monkeypatch):
+    from firebase_admin import auth
+    from sqlalchemy import event
+
+    _, h = identity()
+    checkouts = []
+
+    def watched(*_):
+        checkouts.append(True)
+
+    def unavailable(*args, **kwargs):
+        raise TimeoutError("synthetic private diagnostic")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(auth, "verify_id_token", unavailable)
+        event.listen(app.state.engine, "checkout", watched)
+        try:
+            response = client.get("/api/v1/me", headers=h)
+        finally:
+            event.remove(app.state.engine, "checkout", watched)
+    assert response.status_code == 503 and not checkouts
+    assert "diagnostic" not in response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert client.get("/api/v1/me", headers=h).status_code == 200
+
+
+def test_revision_must_be_linked_and_metadata_is_database_owned(client):
+    from uuid import UUID
+
+    uid, h, b = owner(client)
+    draft = create(client, h, b)
+    with pytest.raises(DBAPIError) as unlinked, app.state.engine.begin() as conn:
+        db = Store(conn, uid, uuid4())
+        db.authorize(UUID(b.split("/")[-1]), True)
+        for table, column in [
+            ("periods", "lock_version"),
+            ("revisions", "publication_tx"),
+            ("revisions", "published_at"),
+            ("write_receipts", "expires_at"),
+            ("audit_events", "created_at"),
+        ]:
+            assert not conn.scalar(
+                text("SELECT has_column_privilege(:t,:c,'INSERT')"), {"t": table, "c": column}
+            )
+        db.run("""INSERT INTO revisions(business_id,period_id,sequence,author,engine_version,inputs,totals)
+               SELECT :b,id,1,:s,'1.0.0','{}','{}' FROM periods WHERE business_id=:b""")
+    assert unlinked.value.orig.sqlstate == "23514"
+    assert publish(client, draft, headers(h)).status_code == 200
+
+
+def test_exhausted_pool_can_retry_without_signing_out(client, monkeypatch):
+    from sqlalchemy import create_engine
+
+    _, h, b = owner(client)
+    pool = create_engine(
+        os.environ["DATABASE_URL"],
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=0.05,
+        hide_parameters=True,
+    )
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state, "engine", pool)
+            with pool.connect():
+                response = client.get(b + "/settings", headers=h)
+                assert response.status_code == 503
+                assert response.headers["cache-control"] == "no-store"
+                assert "retry" in response.json()["message"]
+            assert client.get(b + "/settings", headers=h).status_code == 200
+    finally:
+        pool.dispose()

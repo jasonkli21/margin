@@ -16,6 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartParser
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -24,6 +25,7 @@ from margin.adapters.auth import firebase, verify
 from margin.adapters.config import database_url
 from margin.adapters.csv_import import MAX_BYTES, parse
 from margin.adapters.intake import Extraction, extract
+from margin.adapters.permissions import check_runtime
 from margin.adapters.store import Store
 from margin.application.contracts import (
     Business,
@@ -84,47 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     try:
         with engine.connect() as conn:
-            if not conn.scalar(
-                text("""SELECT current_user='margin_runtime' AND NOT rolsuper AND NOT rolbypassrls
-                AND NOT pg_has_role(current_user,'margin_migrate','MEMBER')
-                AND NOT has_schema_privilege(current_user,'public','CREATE')
-                AND NOT has_column_privilege('public.workspace_versions','ordinal','INSERT')
-                AND NOT has_column_privilege('public.workspace_versions','created_at','INSERT')
-                AND (SELECT count(*)=4 FROM pg_class WHERE oid IN
-                  ('public.workspace_versions'::regclass,'public.outcome_reviews'::regclass,'public.deletion_jobs'::regclass,'public.pilot_events'::regclass)
-                  AND relforcerowsecurity AND row_security_active(oid)
-                  AND NOT has_any_column_privilege(oid,'UPDATE')
-                  AND NOT has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER'))
-                AND NOT has_any_column_privilege('public.deletion_jobs','SELECT,INSERT')
-                AND NOT has_column_privilege('public.outcome_reviews','reviewed_at','INSERT')
-                AND NOT has_column_privilege('public.outcome_reviews','id','INSERT')
-                AND NOT has_column_privilege('public.pilot_events','occurred_at','INSERT')
-                AND NOT EXISTS (SELECT FROM pg_class WHERE oid IN
-                    ('public.revisions'::regclass,'public.statement_lines'::regclass,'public.audit_events'::regclass)
-                    AND (NOT relforcerowsecurity OR NOT row_security_active(oid)
-                        OR has_any_column_privilege(oid,'UPDATE')
-                        OR has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER')))
-                AND NOT EXISTS (SELECT FROM pg_roles worker WHERE worker.rolname='margin_maintenance'
-                    AND pg_has_role(current_user,worker.oid,'MEMBER'))
-                AND NOT has_function_privilege('claim_deletion()','EXECUTE')
-                AND NOT has_function_privilege('finish_deletion(uuid)','EXECUTE')
-                AND NOT has_function_privilege('retention(boolean)','EXECUTE')
-                AND NOT rolcreaterole AND NOT rolcreatedb
-                AND row_security_active('public.businesses')
-                AND row_security_active('public.plans') AND row_security_active('public.plan_versions')
-                AND (SELECT count(*)=2 FROM pg_class WHERE oid IN
-                    ('public.plans'::regclass,'public.plan_versions'::regclass) AND relforcerowsecurity)
-                AND NOT has_any_column_privilege('public.plan_versions','UPDATE')
-                AND NOT has_column_privilege('public.plan_versions','created_tx','INSERT')
-                AND NOT has_column_privilege('public.plan_versions','created_at','INSERT')
-                AND NOT has_column_privilege('public.plans','current_id','INSERT')
-                AND NOT has_column_privilege('public.plans','version','INSERT')
-                AND NOT has_column_privilege('public.plans','business_id','UPDATE')
-                AND NOT has_column_privilege('public.plans','id','UPDATE')
-                AND NOT has_table_privilege('public.plans','DELETE,TRUNCATE,TRIGGER')
-                AND NOT has_table_privilege('public.plan_versions','DELETE,TRUNCATE,TRIGGER') FROM pg_roles WHERE rolname=current_user""")
-            ):
-                raise RuntimeError("Restricted runtime role required")
+            check_runtime(conn)
         app.state.engine = engine
         yield
     finally:
@@ -225,6 +187,11 @@ class Boundary:
 app.add_middleware(Boundary)
 
 
+@app.exception_handler(PoolTimeout)
+async def busy(req: Request, exc: PoolTimeout) -> Response:
+    return error(req, 503, "The service is busy. Keep your edits and retry shortly.")
+
+
 @app.exception_handler(Problem)
 async def problem(req: Request, exc: Problem) -> Response:
     return error(req, exc.status, exc.message, exc.details)
@@ -315,7 +282,8 @@ class ErrorResponse(BaseModel):
 api = APIRouter(
     prefix="/api/v1",
     responses={
-        code: {"model": ErrorResponse} for code in [401, 403, 404, 409, 412, 413, 422, 429, 500]
+        code: {"model": ErrorResponse}
+        for code in [401, 403, 404, 409, 412, 413, 422, 429, 500, 503]
     },
 )
 

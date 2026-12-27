@@ -2,7 +2,7 @@
   overflow-wrap: anywhere;
 }
 .questions,
-.workspace,
+.decision-layout,
 .duo,
 .alternatives {
   display: grid;
@@ -30,7 +30,7 @@
 .questions small {
   margin-top: auto;
 }
-.workspace {
+.decision-layout {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: start;
   gap: 22px;
@@ -130,7 +130,7 @@
   .questions {
     grid-template-columns: repeat(3, 1fr);
   }
-  .workspace {
+  .decision-layout {
     grid-template-columns: 1fr;
   }
 }

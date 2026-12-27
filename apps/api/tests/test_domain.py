@@ -195,3 +195,26 @@ def test_adjustment_to_source_total_is_not_a_component():
     assert result.source.amounts["net"] == "500"
     assert result.adjustment_impacts == {1: "-1"}
     assert result.totals.amounts["net"] == "499"
+
+
+def test_large_controls_and_close_percentage_changes():
+    from decimal import Decimal
+
+    rows = parse(b"label,amount,category\nA,9999999999999.99,sales\nB,0.01,sales", {})
+    data = Inputs(
+        basis="cash",
+        convention="magnitudes",
+        lines=rows,
+        attested=True,
+        coverage=dict.fromkeys(
+            ["cogs", "labor", "employer", "occupancy", "utilities", "other"], "zero"
+        ),
+        net_control="1000000000000000",
+        sales_control="1000000000000000",
+    )
+    assert review(data, True).errors == []
+    prior = [line("sales", 999999999999998), line("labor", 1)]
+    new = [line("sales", 999999999999999), line("labor", 1)]
+    bridge = compare(aggregate(actuals(new)), aggregate(actuals(prior)), new, prior)
+    assert Decimal(bridge.points) > 0
+    assert Decimal(bridge.share_changes["labor"]) < 0
